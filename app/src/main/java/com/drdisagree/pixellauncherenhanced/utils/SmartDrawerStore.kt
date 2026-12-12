@@ -74,12 +74,10 @@ object SmartDrawerStore {
 
     fun delete(id: Int) {
         val groups = load()
-        val removed = groups.firstOrNull { it.id == id }?.apps.orEmpty()
+        val removed = groups.firstOrNull { it.id == id }?.apps.orEmpty().toSet()
         val remaining = groups.filterNot { it.id == id }
-        val stillPresent = remaining.flatMap { it.apps }.toSet()
-        val newlyExcluded = removed.filterNot { it in stillPresent }
-        if (newlyExcluded.isNotEmpty()) {
-            saveExcluded(loadExcluded() + newlyExcluded)
+        if (removed.isNotEmpty()) {
+            saveExcluded(loadExcluded() - removed)
         }
         save(remaining)
     }
