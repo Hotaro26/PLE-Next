@@ -1,6 +1,9 @@
 package com.drdisagree.pixellauncherenhanced.utils
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.ApplicationInfo.CATEGORY_AUDIO
 import android.content.pm.ApplicationInfo.CATEGORY_GAME
 import android.content.pm.ApplicationInfo.CATEGORY_IMAGE
@@ -25,6 +28,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_T
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.data.model.AppInfoModel
 import com.drdisagree.pixellauncherenhanced.data.model.DrawerFolder
+import com.topjohnwu.superuser.Shell
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -100,7 +104,7 @@ object SmartDrawerStore {
         saveExcluded(excluded)
     }
 
-    fun loadAllDrawerApps(context: Context): List<AppInfoModel> {
+    fun loadAllDrawerApps(context: Context, includeSystemApps: Boolean = false): List<AppInfoModel> {
         val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return emptyList()
         val userManager = context.getSystemService(UserManager::class.java)
         val profiles = userManager?.userProfiles?.takeIf { it.isNotEmpty() } ?: listOf(Process.myUserHandle())
@@ -115,6 +119,52 @@ object SmartDrawerStore {
                 val icon = runCatching { info.getBadgedIcon(0) }.getOrNull()
                     ?: info.applicationInfo.loadIcon(context.packageManager)
                 result.add(AppInfoModel(label, pkg, icon, false))
+            }
+        }
+        if (includeSystemApps) {
+            val pm = context.packageManager
+            val intents = listOf(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                Intent(Intent.ACTION_MAIN)
+            )
+            intents.forEach { intent ->
+                runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_ALL) }.getOrNull()?.forEach { ri ->
+                    val pkg = ri.activityInfo?.packageName ?: return@forEach
+                    if (!seen.add(pkg)) return@forEach
+                    val label = runCatching { ri.loadLabel(pm).toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
+                    val icon = runCatching { ri.loadIcon(pm) }.getOrNull() ?: return@forEach
+                    result.add(AppInfoModel(label, pkg, icon, false))
+                }
+            }
+            runCatching { pm.getInstalledApplications(PackageManager.MATCH_ALL) }.getOrNull()?.forEach { appInfo ->
+                val pkg = appInfo.packageName ?: return@forEach
+                if (appInfo.flags and ApplicationInfo.FLAG_HAS_CODE == 0) return@forEach
+                if (!seen.add(pkg)) return@forEach
+                val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg
+                val icon = runCatching { pm.getApplicationIcon(appInfo) }.getOrNull() ?: return@forEach
+                result.add(AppInfoModel(label, pkg, icon, false))
+            }
+            val cmds = listOf(
+                "pm query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER",
+                "pm query-activities --brief -a android.intent.action.MAIN"
+            )
+            cmds.forEach { cmd ->
+                runCatching { Shell.cmd(cmd).exec().out }.getOrNull()?.forEach { line ->
+                    val comp = ComponentName.unflattenFromString(line.trim()) ?: return@forEach
+                    val pkg = comp.packageName
+                    if (!seen.add(pkg)) return@forEach
+                    val actInfo = runCatching { pm.getActivityInfo(comp, 0) }.getOrNull()
+                    val appInfo = actInfo?.applicationInfo ?: runCatching { pm.getApplicationInfo(pkg, PackageManager.MATCH_ALL) }.getOrNull()
+                    val label = runCatching {
+                        actInfo?.loadLabel(pm)?.toString()
+                            ?: appInfo?.let { pm.getApplicationLabel(it).toString() }
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+                    val icon = runCatching {
+                        actInfo?.loadIcon(pm)
+                            ?: appInfo?.let { pm.getApplicationIcon(it) }
+                    }.getOrNull() ?: pm.defaultActivityIcon
+                    result.add(AppInfoModel(label, pkg, icon, false))
+                }
             }
         }
         return result

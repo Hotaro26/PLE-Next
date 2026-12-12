@@ -70,7 +70,7 @@ class SmartDrawerGroups : Fragment() {
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 return when (menuItem.itemId) {
                     MENU_RESET -> {
-                        reseedGroups(force = true)
+                        confirmResetGroups()
                         true
                     }
 
@@ -181,6 +181,20 @@ class SmartDrawerGroups : Fragment() {
         for (i in 0 until binding.recyclerView.childCount) {
             adapter.updateBackground(binding.recyclerView.getChildViewHolder(binding.recyclerView.getChildAt(i)))
         }
+    }
+
+    private fun confirmResetGroups() {
+        ExpressiveDialog.show(
+            context = requireContext(),
+            icon = R.drawable.ic_reset,
+            title = getString(R.string.smart_drawer_reset_groups_title),
+            message = getString(R.string.smart_drawer_reset_groups_confirm),
+            positive = ExpressiveDialog.Action(getString(R.string.smart_drawer_reset_groups_title)) {
+                reseedGroups(force = true)
+            },
+            negative = ExpressiveDialog.Action(getString(android.R.string.cancel)),
+            tone = ExpressiveDialog.Tone.ERROR
+        )
     }
 
     private fun confirmDelete(group: DrawerFolder) {

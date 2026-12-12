@@ -50,6 +50,7 @@ class SmartDrawerGroupEditor : Fragment() {
     private var groupId: Int = 0
     private var appList: List<AppInfoModel> = emptyList()
     private var reorderMode = false
+    private var includeSystemApps = false
     private var scrollOffsetY = 0
     private lateinit var touchHelper: ItemTouchHelper
     private var reorderAdapter: ReorderAppAdapter? = null
@@ -123,6 +124,15 @@ class SmartDrawerGroupEditor : Fragment() {
 
         requireActivity().addMenuProvider(object : MenuProvider {
             override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                val systemItem = menu.add(Menu.NONE, MENU_SYSTEM_APPS, Menu.NONE, R.string.smart_drawer_include_system_apps)
+                    .setIcon(R.drawable.ic_visibility)
+                systemItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                val systemTint = if (includeSystemApps) androidx.appcompat.R.attr.colorPrimary else MaterialR.attr.colorOnSurface
+                MenuItemCompat.setIconTintList(
+                    systemItem,
+                    ColorStateList.valueOf(MaterialColors.getColor(binding.root, systemTint))
+                )
+
                 val reorderItem = menu.add(Menu.NONE, MENU_REORDER, Menu.NONE, R.string.smart_drawer_reorder_apps)
                     .setIcon(R.drawable.ic_drag_handle)
                 reorderItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
@@ -148,6 +158,13 @@ class SmartDrawerGroupEditor : Fragment() {
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 return when (menuItem.itemId) {
+                    MENU_SYSTEM_APPS -> {
+                        includeSystemApps = !includeSystemApps
+                        requireActivity().invalidateOptionsMenu()
+                        loadApps()
+                        true
+                    }
+
                     MENU_REORDER -> {
                         toggleReorderMode()
                         true
@@ -280,7 +297,7 @@ class SmartDrawerGroupEditor : Fragment() {
                 .toMap()
 
             appList = withContext(Dispatchers.IO) {
-                SmartDrawerStore.loadAllDrawerApps(requireContext())
+                SmartDrawerStore.loadAllDrawerApps(requireContext(), includeSystemApps)
                     .map { app ->
                         val selected = app.packageName in memberOrder
                         app.copy(
@@ -415,5 +432,6 @@ class SmartDrawerGroupEditor : Fragment() {
         private const val MENU_RENAME = 1
         private const val MENU_DELETE = 2
         private const val MENU_REORDER = 3
+        private const val MENU_SYSTEM_APPS = 4
     }
 }

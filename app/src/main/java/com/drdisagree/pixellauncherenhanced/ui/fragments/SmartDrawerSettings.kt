@@ -18,6 +18,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_P
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SMART_DRAWER_THEMED_ICONS
 import com.drdisagree.pixellauncherenhanced.data.config.RPrefs
 import com.drdisagree.pixellauncherenhanced.ui.base.ControlledPreferenceFragmentCompat
+import com.drdisagree.pixellauncherenhanced.utils.ExpressiveDialog
 import com.drdisagree.pixellauncherenhanced.utils.LauncherUtils.restartLauncher
 import com.drdisagree.pixellauncherenhanced.utils.MiscUtils.dpToPx
 import com.drdisagree.pixellauncherenhanced.utils.SmartDrawerStore
@@ -112,9 +113,19 @@ class SmartDrawerSettings : ControlledPreferenceFragmentCompat() {
 
         findPreference<Preference>("smart_drawer_reset_groups")?.setOnPreferenceClickListener {
             val ctx = context ?: return@setOnPreferenceClickListener true
-            lifecycleScope.launch {
-                withContext(Dispatchers.IO) { SmartDrawerStore.seedAutoGroups(ctx, force = true) }
-            }
+            ExpressiveDialog.show(
+                context = ctx,
+                icon = R.drawable.ic_reset,
+                title = getString(R.string.smart_drawer_reset_groups_title),
+                message = getString(R.string.smart_drawer_reset_groups_confirm),
+                positive = ExpressiveDialog.Action(getString(R.string.smart_drawer_reset_groups_title)) {
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) { SmartDrawerStore.seedAutoGroups(ctx, force = true) }
+                    }
+                },
+                negative = ExpressiveDialog.Action(getString(android.R.string.cancel)),
+                tone = ExpressiveDialog.Tone.ERROR
+            )
             true
         }
 
