@@ -3,33 +3,48 @@ package com.drdisagree.pixellauncherenhanced.xposed.mods
 import com.drdisagree.pixellauncherenhanced.xposed.utils.DebugRecorder
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Process
+import android.os.UserHandle
+import android.view.View
+import android.widget.TextView
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.APP_BLOCK_LIST
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.HIDE_APPS_FROM_APP_DRAWER
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.SEARCH_HIDDEN_APPS
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.mods.LauncherUtils.Companion.reloadLauncher
+import com.drdisagree.pixellauncherenhanced.xposed.hook.createInstance
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethod
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.callStaticMethodSilently
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.hasMethod
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.log
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
+import com.drdisagree.pixellauncherenhanced.xposed.hook.runAfter
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setExtraField
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.setField
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.hook.HookParam
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import java.lang.reflect.Modifier
 import java.util.Arrays
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Predicate
 
 class HideApps(context: Context) : ModPack(context) {
 
     private var searchHiddenApps: Boolean = false
+    private val syntheticAppCache = ConcurrentHashMap<ComponentName, Any>()
+    @Volatile private var allAppsStoreSample: Any? = null
 
     companion object {
         private const val ORIGINAL_ITEM_FILTER = "pleOriginalItemFilter"
@@ -136,10 +151,82 @@ class HideApps(context: Context) : ModPack(context) {
             .hookMethod("setApps")
             .suppressError()
             .runAfter { param ->
+                syntheticAppCache.clear()
                 val apps = param.args[0]
 
                 if (apps != null) {
+                    (apps as? Array<*>)?.firstOrNull()?.let { allAppsStoreSample = it }
                     param.thisObject.setExtraField("mAppsBackup", apps)
+                }
+            }
+
+        val searchTargetClass = findClass("android.app.search.SearchTarget", suppressError = true)
+        val searchResultIconClass = findClass(
+            "com.google.android.apps.nexuslauncher.allapps.SearchResultIcon",
+            suppressError = true
+        )
+        searchResultIconClass?.declaredMethods
+            ?.filter { method ->
+                method.parameterTypes.any { p ->
+                    (searchTargetClass != null && p == searchTargetClass) ||
+                        p.name.contains("SearchTarget", ignoreCase = true) ||
+                        p.declaredFields.any { f -> searchTargetClass != null && f.type == searchTargetClass }
+                }
+            }
+            ?.forEach { method ->
+                method.runAfter { param ->
+                    val btv = param.thisObject as? TextView ?: return@runAfter
+                    val hasIcon = btv.compoundDrawablesRelative.getOrNull(1) != null ||
+                        btv.compoundDrawables.getOrNull(1) != null
+                    if (hasIcon && !btv.text.isNullOrEmpty()) return@runAfter
+
+                    val target = param.args.firstNotNullOfOrNull { arg ->
+                        when {
+                            arg == null -> null
+                            searchTargetClass != null && searchTargetClass.isInstance(arg) -> arg
+                            else -> arg.javaClass.declaredFields.firstNotNullOfOrNull { f ->
+                                if (searchTargetClass != null && f.type == searchTargetClass) {
+                                    runCatching { f.isAccessible = true; f.get(arg) }.getOrNull()
+                                } else null
+                            }
+                        }
+                    } ?: return@runAfter
+
+                    val resultType = target.callMethodSilently("getResultType") as? Int ?: return@runAfter
+                    if (resultType != 1) return@runAfter
+                    val pkg = target.callMethodSilently("getPackageName") as? String ?: return@runAfter
+                    if (!searchHiddenApps && pkg.matchesBlocklist()) return@runAfter
+                    val user = target.callMethodSilently("getUserHandle") as? UserHandle ?: Process.myUserHandle()
+                    val componentName = mContext.packageManager.getLaunchIntentForPackage(pkg)?.component
+                        ?: return@runAfter
+
+                    val info = syntheticAppCache.getOrPut(componentName) {
+                        buildSyntheticAppInfo(appInfoClass!!, componentName, user, allAppsStoreSample)
+                            ?: return@runAfter
+                    }
+                    btv.callMethodSilently("applyFromApplicationInfo", info)
+                    btv.visibility = View.VISIBLE
+                }
+            }
+
+        allAppsStoreClass?.declaredMethods
+            ?.filter { method -> method.returnType == appInfoClass }
+            ?.forEach { method ->
+                method.runAfter { param ->
+                    if (param.result != null) return@runAfter
+                    val arg0 = param.args.getOrNull(0) ?: return@runAfter
+                    val componentName = arg0 as? ComponentName
+                        ?: (arg0.getFieldSilently("componentName") as? ComponentName)
+                        ?: return@runAfter
+                    if (!searchHiddenApps && componentName.matchesBlocklist()) return@runAfter
+                    val user = (param.args.getOrNull(1) as? UserHandle)
+                        ?: (arg0.getFieldSilently("user") as? UserHandle)
+                        ?: Process.myUserHandle()
+                    val sample = (param.thisObject.getFieldSilently("mApps") as? Array<*>)?.firstOrNull()
+                        ?: (param.thisObject.getExtraFieldSilently("mAppsBackup") as? Array<*>)?.firstOrNull()
+                    param.result = syntheticAppCache.getOrPut(componentName) {
+                        buildSyntheticAppInfo(appInfoClass!!, componentName, user, sample) ?: return@runAfter
+                    }
                 }
             }
 
@@ -317,6 +404,69 @@ class HideApps(context: Context) : ModPack(context) {
                     param.thisObject.setField("mAdapterItems", ArrayList(visibleItems))
                 }
             }
+    }
+
+    private fun buildSyntheticAppInfo(
+        appInfoClass: Class<*>,
+        componentName: ComponentName,
+        user: UserHandle,
+        sample: Any?
+    ): Any? {
+        val pm = mContext.packageManager
+        val activityInfo = runCatching { pm.getActivityInfo(componentName, 0) }.getOrElse {
+            log("HideApps syntheticAppInfo getActivityInfo failed for $componentName: ${it.message}")
+            return null
+        }
+        val drawable = runCatching { activityInfo.loadIcon(pm) }.getOrNull() ?: return null
+        val label = runCatching { activityInfo.loadLabel(pm) }.getOrNull() ?: componentName.packageName
+        val bitmapInfo = createBitmapInfo(drawable) ?: run {
+            log("HideApps syntheticAppInfo createBitmapInfo failed for $componentName")
+            return null
+        }
+
+        val info = runCatching { appInfoClass.getDeclaredConstructor().newInstance() }.getOrNull()
+            ?: sample?.let {
+                runCatching { appInfoClass.getConstructor(appInfoClass).newInstance(it) }.getOrNull()
+            }
+            ?: run {
+                log("HideApps syntheticAppInfo constructor failed for $componentName (sample=${sample != null})")
+                return null
+            }
+        info.setFieldSilently("componentName", componentName)
+        info.setFieldSilently("user", user)
+        info.setFieldSilently("title", label)
+        info.setFieldSilently("contentDescription", label)
+        info.setFieldSilently("bitmap", bitmapInfo)
+        info.setFieldSilently("itemType", 0)
+        info.setFieldSilently("container", -104)
+        info.setFieldSilently(
+            "intent",
+            Intent.makeMainActivity(componentName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        )
+        return info
+    }
+
+    private fun createBitmapInfo(drawable: Drawable): Any? {
+        val factory = findClass($$"com.android.launcher3.icons.LauncherIcons$Companion", suppressError = true)
+            .callStaticMethodSilently("obtain", mContext)
+            ?: findClass("com.android.launcher3.icons.LauncherIcons", suppressError = true)
+                .callStaticMethodSilently("obtain", mContext)
+            ?: return null
+
+        return try {
+            val options = findClass($$"com.android.launcher3.icons.BaseIconFactory$IconOptions", suppressError = true)
+                .createInstance()
+            runCatching {
+                if (options != null) {
+                    factory.callMethod("createBadgedIconBitmap", drawable, options)
+                } else {
+                    factory.callMethod("createBadgedIconBitmap", drawable)
+                }
+            }.getOrNull()
+        } finally {
+            if (factory.hasMethod("recycle")) factory.callMethodSilently("recycle") else factory.callMethodSilently("close")
+        }
     }
 
     private fun MutableIterator<Any?>.removeMatches() {
