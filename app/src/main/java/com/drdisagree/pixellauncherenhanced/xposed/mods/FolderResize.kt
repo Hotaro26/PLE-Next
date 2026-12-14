@@ -1007,7 +1007,7 @@ class FolderResize(context: Context) : ModPack(context) {
                     val exitParam = constructor.newInstance(sx, sy, previous[2])
                     manager.callMethodSilently("setDrawable", exitParam, item)
                     exitParam.setFieldSilently("item", item)
-                    list.add(0, exitParam)
+                    list.add(exitParam)
                     params.add(0, exitParam)
                     starts.add(0, floatArrayOf(sx, sy, previous[2]))
                     targets.add(0, floatArrayOf(endCenterX, endCenterY, 0f))
@@ -1026,6 +1026,13 @@ class FolderResize(context: Context) : ModPack(context) {
                 icon.invalidate()
             }
 
+            val parentGroup = icon.parent as? ViewGroup
+            val parentClip = parentGroup?.clipChildren
+            if (parentGroup != null && parentClip == true) parentGroup.clipChildren = false
+            val cellGroup = parentGroup?.parent as? ViewGroup
+            val cellClip = cellGroup?.clipChildren
+            if (cellGroup != null && cellClip == true) cellGroup.clipChildren = false
+
             val animation = ResizeAnimation(RectF(from), fromCorner)
             icon.setExtraField(RESIZE_ANIMATION, animation)
             apply(0f)
@@ -1042,6 +1049,8 @@ class FolderResize(context: Context) : ModPack(context) {
                             icon.invalidate()
                         }
                         if (icon.getExtraFieldSilently(RESIZE_ANIMATION) !== animation) return
+                        if (parentGroup != null && parentClip == true) parentGroup.clipChildren = true
+                        if (cellGroup != null && cellClip == true) cellGroup.clipChildren = true
                         icon.removeExtraField(RESIZE_ANIMATION)
                         apply(1f)
                     }
