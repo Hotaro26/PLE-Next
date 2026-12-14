@@ -16,6 +16,7 @@ import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_SIZE
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
@@ -36,12 +37,14 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
     private var enabled = false
     private var liquid = false
+    private var sizeScale = 1f
     private var blurDp = DEFAULT_BLUR
     private var tintPercent = DEFAULT_TINT
     private var style = GlassStyle.DEFAULT
     private var batterySaver = BatterySaverHelper.Config()
     private var installing = false
     private val trackedButtons: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
+    private val baseSizes: MutableMap<View, Pair<Int, Int>> = Collections.synchronizedMap(WeakHashMap())
     private var startButtonId = 0
     private var endButtonId = 0
 
@@ -50,6 +53,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             val background = PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND, PanelBackground.OFF))
             enabled = background != PanelBackground.OFF
             liquid = background == PanelBackground.LIQUID
+            sizeScale = (getSliderInt(LOCKSCREEN_SHORTCUT_SIZE, 100) / 100f).coerceIn(0.5f, 1.5f)
             blurDp = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_RADIUS, DEFAULT_BLUR)
             tintPercent = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_TINT, DEFAULT_TINT)
             style = GlassTarget.LOCKSCREEN_SHORTCUT.readStyle(this::getSliderInt, this::getInt)
@@ -58,6 +62,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
         WallpaperGlass.onOffsetsChanged()
         trackedButtons.toList().forEach { button ->
             button.post {
+                applyShortcutSize(button)
                 if (enabled) installBlurBackground(button)
                 button.background?.invalidateSelf()
                 button.invalidate()
@@ -81,6 +86,8 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
                 val view = param.thisObject as? View ?: return@runAfter
                 if (!view.isLockscreenShortcut()) return@runAfter
                 trackedButtons.add(view)
+                applyShortcutSize(view)
+                view.post { applyShortcutSize(view) }
                 if (enabled) installBlurBackground(view)
             }
 
@@ -94,6 +101,8 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
                 if (!launchableImageViewClass.isInstance(view)) return@runAfter
                 if (!view.isLockscreenShortcut()) return@runAfter
                 trackedButtons.add(view)
+                applyShortcutSize(view)
+                view.post { applyShortcutSize(view) }
                 if (enabled) installBlurBackground(view)
             }
     }
@@ -108,6 +117,25 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             endButtonId = resources.getIdentifier("end_button", "id", context.packageName)
         }
         return (startButtonId != 0 && id == startButtonId) || (endButtonId != 0 && id == endButtonId)
+    }
+
+    private fun applyShortcutSize(view: View) {
+        val lp = view.layoutParams ?: return
+        val base = baseSizes[view] ?: run {
+            val w = lp.width.takeIf { it > 0 } ?: view.width.takeIf { it > 0 } ?: return
+            val h = lp.height.takeIf { it > 0 } ?: view.height.takeIf { it > 0 } ?: return
+            (w to h).also { baseSizes[view] = it }
+        }
+        val targetW = (base.first * sizeScale).roundToInt().coerceAtLeast(1)
+        val targetH = (base.second * sizeScale).roundToInt().coerceAtLeast(1)
+        if (lp.width != targetW || lp.height != targetH) {
+            lp.width = targetW
+            lp.height = targetH
+            view.layoutParams = lp
+            view.requestLayout()
+        }
+        view.scaleX = 1f
+        view.scaleY = 1f
     }
 
     private fun installBlurBackground(view: View) {

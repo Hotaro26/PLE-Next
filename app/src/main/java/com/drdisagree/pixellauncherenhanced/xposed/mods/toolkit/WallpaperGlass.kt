@@ -739,7 +739,11 @@ object WallpaperGlass {
 
         val screenWidth = host.resources.displayMetrics.widthPixels
         val screenHeight = host.rootView.height.takeIf { it > 0 } ?: host.resources.displayMetrics.heightPixels
-        val bitmap = clearBitmap(max(blurRadiusPx, depthBlur), screenWidth) ?: return null
+        val bitmap = if (blurRadiusPx <= 0f) {
+            sharpBase ?: return null
+        } else {
+            clearBitmap(max(blurRadiusPx, depthBlur), screenWidth) ?: return null
+        }
 
         wallpaperBounds(bitmap.width, bitmap.height, screenWidth, screenHeight, target)
         host.getLocationInWindow(location)

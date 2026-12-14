@@ -41,11 +41,13 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.DRAWER_TABS_EN
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_DARK_PAGE_INDICATOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LAUNCHER_HIDE_PAGE_INDICATOR
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BACKGROUND
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_INTENSITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_SIZE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_TINT
@@ -205,6 +207,7 @@ object PrefsHelper {
             APP_POPUP_BACKGROUND,
             OPTIONS_POPUP_BACKGROUND,
             LOCKSCREEN_SHORTCUT_BACKGROUND,
+            LOCKSCREEN_SHORTCUT_SIZE,
             LOCKSCREEN_NOTIF_BACKGROUND -> true
 
             APP_POPUP_BLUR_RADIUS,
@@ -217,6 +220,7 @@ object PrefsHelper {
             LOCKSCREEN_SHORTCUT_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND)) != PanelBackground.OFF
 
             LOCKSCREEN_NOTIF_BLUR_RADIUS,
+            LOCKSCREEN_NOTIF_BLUR_INTENSITY,
             LOCKSCREEN_NOTIF_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_NOTIF_BACKGROUND)) != PanelBackground.OFF
 
             BATTERY_SAVER_CUSTOM_COLOR -> getString(BATTERY_SAVER_COLOR_SCHEME, "system") == "custom"

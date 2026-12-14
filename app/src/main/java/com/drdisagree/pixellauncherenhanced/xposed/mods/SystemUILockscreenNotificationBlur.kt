@@ -13,7 +13,7 @@ import android.view.View
 import android.view.ViewParent
 import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BACKGROUND
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_RADIUS
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_INTENSITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
@@ -37,7 +37,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
 
     private var enabled = false
     private var liquid = false
-    private var blurDp = DEFAULT_BLUR
+    private var blurIntensity = DEFAULT_INTENSITY
     private var tintPercent = DEFAULT_TINT
     private var style = GlassStyle.DEFAULT
     private var batterySaver = BatterySaverHelper.Config()
@@ -65,7 +65,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             val background = PanelBackground.supported(getString(LOCKSCREEN_NOTIF_BACKGROUND, PanelBackground.OFF))
             enabled = background != PanelBackground.OFF
             liquid = background == PanelBackground.LIQUID
-            blurDp = getSliderInt(LOCKSCREEN_NOTIF_BLUR_RADIUS, DEFAULT_BLUR)
+            blurIntensity = getSliderInt(LOCKSCREEN_NOTIF_BLUR_INTENSITY, DEFAULT_INTENSITY)
             tintPercent = getSliderInt(LOCKSCREEN_NOTIF_BLUR_TINT, DEFAULT_TINT)
             style = GlassTarget.LOCKSCREEN_NOTIFICATION.readStyle(this::getSliderInt, this::getInt)
             batterySaver = BatterySaverHelper.readConfig(this)
@@ -220,21 +220,22 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
         }
 
         if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val clockShader = WallpaperGlass.clockGlassShader(view, blurDp * density)
-            if (clockShader != null) {
+            val intensity = blurIntensity.coerceIn(0, 100) / 100f
+            val glassShader = WallpaperGlass.clockGlassShader(view, (intensity * 26f) * density)
+            if (glassShader != null) {
                 val renderer = textGlassRenderer ?: TextGlassRenderer().also { textGlassRenderer = it }
                 cardPath.reset()
                 cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
                 val key = "notif_${radii[0].roundToInt()}_${radii[4].roundToInt()}"
                 val tintAmount = (tintPercent.coerceIn(0, 100) / 100f) * 0.45f
-                val effectiveBlur = (blurDp.coerceAtLeast(1) / 24f) * 1.5f * density
+                val effectiveBlur = (1.2f + intensity * 2.2f) * density
                 val effectiveRefraction = (style.refraction.coerceAtLeast(0.1f)) * 10f * density
                 val effectiveRim = (0.5f + style.rim * 0.7f) * density
                 renderer.draw(
                     canvas = canvas,
                     path = cardPath,
                     key = key,
-                    image = clockShader,
+                    image = glassShader,
                     alpha = (effectiveAlpha * 255).roundToInt().coerceIn(0, 255),
                     tint = baseTint,
                     tintAmount = tintAmount,
@@ -247,13 +248,14 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             }
         }
 
+        val frostedBlurDp = 4f + (blurIntensity.coerceIn(0, 100) / 100f) * 30f
         if (WallpaperGlass.draw(
                 host = view,
                 canvas = canvas,
                 rect = cardRect,
                 corner = radii[0],
                 bottomCorner = radii[4],
-                blurRadius = blurDp * density,
+                blurRadius = frostedBlurDp * density,
                 tintColor = finalTint,
                 alpha = effectiveAlpha,
                 liquid = liquid,
@@ -264,7 +266,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             return true
         }
 
-        val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
+        val effectiveBlurDp = if (liquid) (frostedBlurDp * 0.6f).coerceAtLeast(4f) else frostedBlurDp
         val blurRadius = (effectiveBlurDp * density).roundToInt()
 
         val blur = blurDrawables[view] ?: (view.callMethodSilently("getViewRootImpl")
@@ -297,7 +299,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
 
     companion object {
         private const val STATUS_BAR_STATE_KEYGUARD = 1
-        private const val DEFAULT_BLUR = 24
-        private const val DEFAULT_TINT = 35
+        private const val DEFAULT_INTENSITY = 25
+        private const val DEFAULT_TINT = 20
     }
 }

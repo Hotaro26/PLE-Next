@@ -252,8 +252,20 @@
         </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu>
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_lockscreenshortcutsize"
+            android:title="@string/lockscreen_shortcut_size_title"
+            app:defaultValue="100"
+            app:iconSpaceReserved="false"
+            app:maxVal="150"
+            app:minVal="50"
+            app:showDefaultIndicator="true"
+            app:showResetButton="true"
+            app:tickInterval="5"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
             android:key="xposed_lockscreenshortcutblurradius"
-            android:title="@string/lockscreen_shortcut_blur_radius_title"
+            android:title="@string/lockscreen_shortcut_blur_intensity_title"
             app:defaultValue="24"
             app:iconSpaceReserved="false"
             app:maxVal="35"
@@ -296,20 +308,20 @@
         </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu>
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
-            android:key="xposed_lockscreennotifblurradius"
-            android:title="@string/lockscreen_notif_blur_radius_title"
-            app:defaultValue="24"
+            android:key="xposed_lockscreennotifblurintensity"
+            android:title="@string/lockscreen_notif_blur_intensity_title"
+            app:defaultValue="25"
             app:iconSpaceReserved="false"
-            app:maxVal="35"
+            app:maxVal="100"
             app:minVal="0"
             app:showResetButton="true"
-            app:tickInterval="1"
-            app:valueFormat="dp" />
+            app:tickInterval="5"
+            app:valueFormat="%" />
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
             android:key="xposed_lockscreennotifblurtint"
             android:title="@string/lockscreen_notif_blur_tint_title"
-            app:defaultValue="35"
+            app:defaultValue="20"
             app:iconSpaceReserved="false"
             app:maxVal="85"
             app:minVal="0"

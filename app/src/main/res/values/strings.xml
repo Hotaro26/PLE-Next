@@ -855,9 +855,10 @@
     <string name="smart_drawer_box_icon_size_title">Box icon size</string>
     <string name="unlock_home_dock_ios_title">Animate Dock &amp; Search Pill (iOS)</string>
     <string name="unlock_home_dock_ios_desc">Spring-rise the Dock and Search Pill from the bottom edge when unlocking</string>
-    <string name="lockscreen_shortcut_blur_radius_title">Shortcut blur radius</string>
-    <string name="lockscreen_shortcut_blur_tint_title">Shortcut blur tint</string>
-    <string name="lockscreen_notif_blur_radius_title">Notification blur radius</string>
-    <string name="lockscreen_notif_blur_tint_title">Notification blur tint</string>
+    <string name="lockscreen_shortcut_size_title">Shortcut size</string>
+    <string name="lockscreen_shortcut_blur_intensity_title">Shortcut blur intensity</string>
+    <string name="lockscreen_shortcut_blur_tint_title">Shortcut tint / dimness</string>
+    <string name="lockscreen_notif_blur_intensity_title">Notification blur intensity</string>
+    <string name="lockscreen_notif_blur_tint_title">Notification tint / dimness</string>
 
 </resources>
