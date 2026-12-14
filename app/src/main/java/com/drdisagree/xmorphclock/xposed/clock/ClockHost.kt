@@ -183,8 +183,19 @@ class ClockHost {
     private fun bindTiles(view: ClockFaceView) {
         val hasTiles = view.face.layers.any { it.type == FaceLayerType.TILE }
         val hasMedia = view.face.layers.any { it.type in MEDIA_LAYERS || it.tile?.media != null }
+        val hasAppIcons = view.face.layers.any { it.isAppIcon }
         view.onTileTap = if (hasTiles) LiveFaceData::toggle else null
         view.onMediaAction = if (hasMedia) LiveFaceData::media else null
+        view.onAppIconTap = if (hasAppIcons) { pkg, requireUnlock ->
+            val ctx = view.context
+            val launch = ctx.packageManager.getLaunchIntentForPackage(pkg)?.apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }
+            if (launch != null) {
+                if (requireUnlock) KeyguardDismiss.request(ctx)
+                runCatching { ctx.startActivity(launch) }.onFailure { HookEnv.log("App icon launch failed", it) }
+            }
+        } else null
     }
 
     private fun resolveFace(context: Context): ClockFace? =

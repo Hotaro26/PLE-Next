@@ -19,6 +19,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHO
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.WallpaperGlass
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
@@ -127,6 +128,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
         private var blurDrawable: Drawable? = null
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val circleRect = android.graphics.RectF()
         private var currentAlpha = 255
 
         override fun draw(canvas: Canvas) {
@@ -149,22 +151,6 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
             val density = host.resources.displayMetrics.density
             val radius = min(bounds.width(), bounds.height()) / 2f
-            val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
-            val blurRadius = (effectiveBlurDp * density).roundToInt()
-
-            val blur = blurDrawable ?: (host.callMethodSilently("getViewRootImpl")
-                ?.callMethodSilently("createBackgroundBlurDrawable") as? Drawable)
-                ?.also { blurDrawable = it }
-
-            if (blur != null && blurRadius > 0) {
-                blur.bounds = bounds
-                blur.callMethodSilently("setCornerRadius", radius)
-                blur.callMethodSilently("setBlurRadius", blurRadius)
-                blur.callMethodSilently("setColor", Color.TRANSPARENT)
-                blur.alpha = currentAlpha
-                blur.draw(canvas)
-            }
-
             val cx = bounds.exactCenterX()
             val cy = bounds.exactCenterY()
             val isNight = (host.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -190,6 +176,38 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
                     (tintAlpha * opacity).roundToInt().coerceIn(0, 255)
                 )
             }
+
+            circleRect.set(bounds)
+            if (WallpaperGlass.draw(
+                    host = host,
+                    canvas = canvas,
+                    rect = circleRect,
+                    corner = radius,
+                    bottomCorner = radius,
+                    blurRadius = blurDp * density,
+                    tintColor = fillColor,
+                    alpha = opacity,
+                    liquid = liquid,
+                    style = style
+                )
+            ) return
+
+            val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
+            val blurRadius = (effectiveBlurDp * density).roundToInt()
+
+            val blur = blurDrawable ?: (host.callMethodSilently("getViewRootImpl")
+                ?.callMethodSilently("createBackgroundBlurDrawable") as? Drawable)
+                ?.also { blurDrawable = it }
+
+            if (blur != null && blurRadius > 0) {
+                blur.bounds = bounds
+                blur.callMethodSilently("setCornerRadius", radius)
+                blur.callMethodSilently("setBlurRadius", blurRadius)
+                blur.callMethodSilently("setColor", Color.TRANSPARENT)
+                blur.alpha = currentAlpha
+                blur.draw(canvas)
+            }
+
             if (Color.alpha(fillColor) > 0) {
                 fillPaint.color = fillColor
                 canvas.drawCircle(cx, cy, radius, fillPaint)

@@ -1,23 +1,27 @@
 package com.drdisagree.xmorphclock.engine.render
 
 import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.core.graphics.scale
-import java.util.WeakHashMap
 import kotlin.math.max
 import kotlin.math.min
 
 internal object BackdropCache {
 
-    private val cache = WeakHashMap<Bitmap, BackdropBlur>()
+    private val cache = LruCache<Long, BackdropBlur>(4)
+
+    private fun keyFor(source: Bitmap): Long =
+        (source.width.toLong() shl 48) xor (source.height.toLong() shl 32) xor (source.generationId.toLong() and 0xFFFFFFFFL)
 
     fun of(source: Bitmap): BackdropBlur {
-        synchronized(cache) { cache[source] }?.let { return it }
+        val key = keyFor(source)
+        synchronized(cache) { cache.get(key) }?.let { return it }
         val input = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
         val blurred = BackdropBlur(
             boxBlur(downscale(input, BLEND_DOWNSCALE), BLEND_BLUR_RADIUS),
             boxBlur(downscale(input, GLASS_DOWNSCALE), GLASS_BLUR_RADIUS)
         )
-        synchronized(cache) { cache[source] = blurred }
+        synchronized(cache) { cache.put(key, blurred) }
         return blurred
     }
 

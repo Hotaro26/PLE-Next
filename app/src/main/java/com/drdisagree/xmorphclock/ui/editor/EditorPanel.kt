@@ -260,6 +260,7 @@ private fun ElementSettings(
             if (layer.isSymbolLayer) IconSection(layer, viewModel, onPickIcon) else TextSection(layer, viewModel)
         }
         if (layer.type == FaceLayerType.IMAGE && state.scope != EditScope.AOD) ImageSection(layer, viewModel)
+        if (layer.isAppIcon && state.scope != EditScope.AOD) AppIconSection(layer, viewModel)
         if (layer.isAppWidget && state.scope != EditScope.AOD) AppWidgetSection(layer, viewModel)
         if (layer.isSmartspace && state.scope != EditScope.AOD) SmartspaceSection()
         if (layer.type == FaceLayerType.DATE && state.scope != EditScope.AOD) FormatSection(layer, viewModel)
@@ -269,7 +270,7 @@ private fun ElementSettings(
         if (isBluetoothLayer(layer) && state.scope != EditScope.AOD) BluetoothSlotSection(layer, viewModel)
         if (layer.type == FaceLayerType.LYRIC_LINE && state.scope != EditScope.AOD) HighlightSection(layer, viewModel)
         if (layer.type == FaceLayerType.TILE && state.scope != EditScope.AOD) TileSection(layer, viewModel)
-        if ((layer.type == FaceLayerType.CARD || layer.isImage) && state.scope != EditScope.AOD) {
+        if ((layer.type == FaceLayerType.CARD || layer.isImage || layer.isAppIcon) && state.scope != EditScope.AOD) {
             ShapeSection(layer, viewModel)
             AspectSection(layer, viewModel)
         }
@@ -331,6 +332,43 @@ private fun ImageSection(layer: FaceLayer, viewModel: EditorViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun AppIconSection(layer: FaceLayer, viewModel: EditorViewModel) {
+    var picking by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val parts = layer.format.split('|')
+    val pkg = parts.getOrNull(0).orEmpty()
+    val requireUnlock = parts.getOrNull(1) != "0"
+    EditorBlock(stringResource(R.string.layer_app_icon)) {
+        TileRow {
+            item {
+                TextTile(stringResource(R.string.app_icon_change), false, { picking = true }, width = WIDE_TILE)
+            }
+            item {
+                TextTile(stringResource(R.string.app_icon_require_unlock), requireUnlock, {
+                    if (pkg.isNotBlank()) viewModel.updateLayer(layer.id, "app_icon_unlock") { it.copy(format = "$pkg|1") }
+                })
+            }
+            item {
+                TextTile(stringResource(R.string.app_icon_open_direct), !requireUnlock, {
+                    if (pkg.isNotBlank()) viewModel.updateLayer(layer.id, "app_icon_unlock") { it.copy(format = "$pkg|0") }
+                })
+            }
+        }
+    }
+    com.drdisagree.xmorphclock.ui.home.AppIconPickerDialog(
+        visible = picking,
+        initialRequireUnlock = requireUnlock,
+        showUnlockToggle = false,
+        onPick = { pickedPkg, _, _ ->
+            picking = false
+            viewModel.updateLayer(layer.id, "app_icon_pkg") {
+                it.copy(format = "$pickedPkg|${if (requireUnlock) 1 else 0}")
+            }
+        },
+        onDismiss = { picking = false }
+    )
 }
 
 @Composable
@@ -608,6 +646,7 @@ private fun layerLabel(layer: FaceLayer): String = stringResource(
         FaceLayerType.CARD -> R.string.layer_card
         FaceLayerType.GAUGE -> R.string.layer_gauge
         FaceLayerType.IMAGE -> R.string.layer_image
+        FaceLayerType.APP_ICON -> R.string.layer_app_icon
         FaceLayerType.APP_WIDGET -> R.string.layer_app_widget
         FaceLayerType.SMARTSPACE -> R.string.layer_smartspace
         FaceLayerType.MEDIA_ART -> R.string.layer_media_art

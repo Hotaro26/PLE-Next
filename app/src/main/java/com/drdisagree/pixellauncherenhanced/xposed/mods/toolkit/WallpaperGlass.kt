@@ -479,6 +479,11 @@ object WallpaperGlass {
         if (loading) return
         loading = true
 
+        if (context.packageName == "com.android.systemui") {
+            decodeSystemUiLockWallpaper(context.applicationContext)
+            return
+        }
+
         val copy = File(context.cacheDir, WALLPAPER_COPY)
         val userId = Process.myUserHandle().hashCode()
         val uid = Process.myUid()
@@ -520,6 +525,39 @@ object WallpaperGlass {
         return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
             drawable.setBounds(0, 0, width, height)
             drawable.draw(Canvas(it))
+        }
+    }
+
+    private fun decodeSystemUiLockWallpaper(context: Context) {
+        executor.execute {
+            decodedConfig = configKey(context.resources.configuration)
+            val result = runCatching {
+                val wm = WallpaperManager.getInstance(context)
+                val pfd = runCatching { wm.getWallpaperFile(WallpaperManager.FLAG_LOCK) }.getOrNull()
+                    ?: runCatching { wm.getWallpaperFile(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
+                val decoded = pfd?.use { BitmapFactory.decodeFileDescriptor(it.fileDescriptor) }
+                val bitmap = decoded ?: builtInWallpaper(context) ?: return@runCatching null
+                val aspect = bitmap.width.toFloat() / bitmap.height
+                val small = Bitmap.createScaledBitmap(
+                    bitmap, SAMPLE_WIDTH, max(1, (SAMPLE_WIDTH / aspect).roundToInt()), true
+                )
+                val sharp = if (bitmap.width > SHARP_WIDTH) {
+                    Bitmap.createScaledBitmap(bitmap, SHARP_WIDTH, max(1, (SHARP_WIDTH / aspect).roundToInt()), true)
+                } else {
+                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                }
+                if (bitmap !== sharp) bitmap.recycle()
+                small to sharp
+            }.getOrNull()
+            mainHandler.post {
+                loading = false
+                if (result != null) {
+                    smallBase = result.first
+                    sharpBase = result.second
+                    blurCache.clear()
+                    invalidateTracked()
+                }
+            }
         }
     }
 

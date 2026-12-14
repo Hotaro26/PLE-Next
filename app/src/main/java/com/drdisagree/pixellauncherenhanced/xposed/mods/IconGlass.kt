@@ -777,7 +777,12 @@ class IconGlass(context: Context) : ModPack(context) {
 
     private class DelegateParts(val monoIcon: Bitmap, val bounds: Rect?, val monoPaint: Paint)
 
-    private class Ancestry(val parent: WeakReference<ViewParent>, val inDrawer: Boolean, val folder: WeakReference<View>?)
+    private class Ancestry(
+        val parent: WeakReference<ViewParent>,
+        val inDrawer: Boolean,
+        val inRecents: Boolean,
+        val folder: WeakReference<View>?,
+    )
 
     private fun shapeParts(shape: Any): ShapeParts? {
         shapeCache[shape]?.let { return it }
@@ -801,18 +806,24 @@ class IconGlass(context: Context) : ModPack(context) {
         val containerClass = allAppsContainerClass
         val folderClass = folderClass
         var inDrawer = false
+        var inRecents = isRecentsClass(javaClass.name)
         var folder: View? = null
         var current: ViewParent? = parent
         while (current is View) {
-            if (!inDrawer && (containerClass?.isInstance(current) == true || current.javaClass.name.contains("AllApps"))) {
+            val name = current.javaClass.name
+            if (!inDrawer && (containerClass?.isInstance(current) == true || name.contains("AllApps"))) {
                 inDrawer = true
             }
+            if (!inRecents && isRecentsClass(name)) inRecents = true
             if (folder == null && folderClass?.isInstance(current) == true) folder = current
             current = current.parent
         }
-        return Ancestry(WeakReference(parent), inDrawer, folder?.let { WeakReference(it) })
+        return Ancestry(WeakReference(parent), inDrawer, inRecents, folder?.let { WeakReference(it) })
             .also { ancestry[this] = it }
     }
+
+    private fun isRecentsClass(name: String): Boolean =
+        name.contains("quickstep.") || name.endsWith(".TaskView") || name.endsWith(".RecentsView")
 
     private fun View.isFolderIcon(): Boolean = javaClass.name.endsWith(".FolderIcon")
 
@@ -899,8 +910,10 @@ class IconGlass(context: Context) : ModPack(context) {
 
     private fun View.isInDrawer(): Boolean = ancestry()?.inDrawer == true
 
+    private fun View.isInRecents(): Boolean = ancestry()?.inRecents == true || isRecentsClass(javaClass.name)
+
     private fun View.skipSmartDrawerGlass(): Boolean =
-        smartDrawerEnabled && !smartDrawerFollowHome && isInDrawer()
+        isInRecents() || (smartDrawerEnabled && !smartDrawerFollowHome && isInDrawer())
 
     private fun View.samplesHome(): Boolean =
         isInDrawer() || openFolder()?.let { OpacityModifier.folderFrost(it)?.home } == true

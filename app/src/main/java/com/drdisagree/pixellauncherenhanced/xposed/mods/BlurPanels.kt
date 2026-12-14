@@ -1639,10 +1639,16 @@ class BlurPanels(context: Context) : ModPack(context) {
         wallpaperListenerRegistered = true
 
         runCatching {
-            WallpaperManager.getInstance(mContext).addOnColorsChangedListener(
+            val wm = WallpaperManager.getInstance(mContext)
+            var lastSystemWallpaperId = wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+            wm.addOnColorsChangedListener(
                 { colors, which ->
                     if (which and WallpaperManager.FLAG_SYSTEM == 0) return@addOnColorsChangedListener
-                    WallpaperGlass.invalidateWallpaper(mContext)
+                    val currentId = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM) }.getOrDefault(lastSystemWallpaperId)
+                    if (currentId != lastSystemWallpaperId) {
+                        lastSystemWallpaperId = currentId
+                        WallpaperGlass.invalidateWallpaper(mContext)
+                    }
                     wallpaperIsLight = colors?.let {
                         it.colorHints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT != 0
                     }

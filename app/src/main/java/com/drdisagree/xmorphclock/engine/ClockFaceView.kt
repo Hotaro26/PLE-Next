@@ -207,13 +207,19 @@ class ClockFaceView(
     var onTileTap: ((FaceTile) -> Unit)? = null
         set(value) {
             field = value
-            isClickable = value != null || onMediaAction != null
+            isClickable = value != null || onMediaAction != null || onAppIconTap != null
         }
 
     var onMediaAction: ((MediaAction) -> Unit)? = null
         set(value) {
             field = value
-            isClickable = value != null || onTileTap != null
+            isClickable = value != null || onTileTap != null || onAppIconTap != null
+        }
+
+    var onAppIconTap: ((packageName: String, requireUnlock: Boolean) -> Unit)? = null
+        set(value) {
+            field = value
+            isClickable = value != null || onTileTap != null || onMediaAction != null
         }
 
     var liveHostedViews = false
@@ -687,7 +693,7 @@ class ClockFaceView(
                 canvas.restore()
                 return
             }
-            if (layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.GAUGE || layer.isImage || layer.isHosted) {
+            if (layer.type == FaceLayerType.CARD || layer.type == FaceLayerType.GAUGE || layer.isImage || layer.isAppIcon || layer.isHosted) {
                 drawMatrix.setScale(scale, scale)
                 if (sleepScale != 1f) drawMatrix.postScale(sleepScale, sleepScale, pivotX, pivotY)
                 if (tilted) drawMatrix.postConcat(tiltMatrix)
@@ -699,6 +705,7 @@ class ClockFaceView(
                 when (layer.type) {
                     FaceLayerType.CARD -> drawCard(canvas, layer, widthRatio, placement.capRatio, color, alpha, outlineOf(layer, awake), awake, placement.size)
                     FaceLayerType.IMAGE -> drawImage(canvas, layer, widthRatio, placement.capRatio, alpha)
+                    FaceLayerType.APP_ICON -> drawAppIcon(canvas, layer, widthRatio, placement.capRatio, color, alpha, outlineOf(layer, awake), awake, placement.size)
                     FaceLayerType.APP_WIDGET -> drawAppWidget(canvas, layer, widthRatio, placement.capRatio, alpha)
                     FaceLayerType.SMARTSPACE -> drawSmartspace(canvas, layer, widthRatio, placement.capRatio, alpha)
                     FaceLayerType.MEDIA_ART -> if (drawArt(canvas, layer, widthRatio, placement.capRatio, color, alpha, now)) animating = true
@@ -1540,6 +1547,91 @@ class ClockFaceView(
         imagePaint.colorFilter = null
     }
 
+    private data class CachedAppIcon(val bitmap: Bitmap, val isMono: Boolean)
+    private val appIconCache = android.util.LruCache<String, CachedAppIcon>(24)
+    private val appIconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val appIconRect = RectF()
+
+    private fun appIconBitmap(packageName: String): CachedAppIcon? {
+        if (packageName.isBlank()) return null
+        appIconCache.get(packageName)?.let { return it }
+        val drawable = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull() ?: return null
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val mono = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            drawable is android.graphics.drawable.AdaptiveIconDrawable
+        ) {
+            drawable.monochrome?.mutate()
+        } else null
+        val entry = if (mono != null) {
+            mono.setTint(Color.WHITE)
+            mono.setBounds(0, 0, size, size)
+            mono.draw(c)
+            CachedAppIcon(bmp, isMono = true)
+        } else {
+            val d = drawable.mutate()
+            d.setBounds(0, 0, size, size)
+            d.draw(c)
+            CachedAppIcon(bmp, isMono = false)
+        }
+        appIconCache.put(packageName, entry)
+        return entry
+    }
+
+    private fun drawAppIcon(
+        canvas: Canvas,
+        layer: FaceLayer,
+        widthRatio: Float,
+        capRatio: Float,
+        color: Int,
+        alpha: Float,
+        outline: Float,
+        awake: Float,
+        size: Float
+    ) {
+        val w = widthRatio * BASE_SIZE
+        val h = capRatio * BASE_SIZE
+        val hasOwnCard = layer.radius > 0f
+        if (hasOwnCard) {
+            val cardAlpha = if ((drawingEffect == FaceTextEffect.GLASS || drawingEffect == FaceTextEffect.BLEND) && alpha > 0f) {
+                max(alpha, 0.92f)
+            } else {
+                alpha
+            }
+            drawCard(canvas, layer, widthRatio, capRatio, color, cardAlpha, outline, awake, size)
+        }
+        val pkg = layer.format.substringBefore('|')
+        val entry = appIconBitmap(pkg) ?: return
+        val inset = if (hasOwnCard) min(w, h) * 0.22f else 0f
+        appIconRect.set(inset, -h + inset, w - inset, -inset)
+        val iconColor = if (hasOwnCard && (drawingEffect == FaceTextEffect.SOLID || drawingEffect == FaceTextEffect.OVERLAP)) {
+            if (ColorUtils.calculateLuminance(color) > 0.5) 0xFF1C1C1E.toInt() else Color.WHITE
+        } else {
+            color
+        }
+        appIconPaint.alpha = (if (alpha > 0f) Color.alpha(iconColor) else 0).coerceIn(0, 255)
+        appIconPaint.colorFilter = if (entry.isMono) {
+            android.graphics.PorterDuffColorFilter(ColorUtils.setAlphaComponent(iconColor, 255), PorterDuff.Mode.SRC_IN)
+        } else {
+            val r = Color.red(iconColor) / 255f
+            val g = Color.green(iconColor) / 255f
+            val b = Color.blue(iconColor) / 255f
+            val cm = android.graphics.ColorMatrix().apply { setSaturation(0f) }
+            val tint = android.graphics.ColorMatrix(
+                floatArrayOf(
+                    r, 0f, 0f, 0f, 0f,
+                    0f, g, 0f, 0f, 0f,
+                    0f, 0f, b, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+            cm.postConcat(tint)
+            android.graphics.ColorMatrixColorFilter(cm)
+        }
+        canvas.drawBitmap(entry.bitmap, null, appIconRect, appIconPaint)
+    }
+
     private fun drawCard(
         canvas: Canvas,
         layer: FaceLayer,
@@ -1818,7 +1910,7 @@ class ClockFaceView(
     override fun performClick(): Boolean = super.performClick()
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (onTileTap == null && onMediaAction == null) return super.onTouchEvent(event)
+        if (onTileTap == null && onMediaAction == null && onAppIconTap == null) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pressedLayer = touchTargetAt(event.x, event.y)
@@ -1872,6 +1964,13 @@ class ClockFaceView(
     }
 
     private fun activate(layer: FaceLayer) {
+        if (layer.isAppIcon) {
+            val parts = layer.format.split('|')
+            val pkg = parts.getOrNull(0).orEmpty()
+            val requireUnlock = parts.getOrNull(1) != "0"
+            if (pkg.isNotBlank()) onAppIconTap?.invoke(pkg, requireUnlock)
+            return
+        }
         val tile = layer.tile
         val action = tile?.media ?: MediaAction.TOGGLE.takeIf { layer.type in MEDIA_LAYERS }
         when {
@@ -1885,9 +1984,13 @@ class ClockFaceView(
     private fun touchTargetAt(x: Float, y: Float): FaceLayer? {
         val rects = layerRects()
         return face.layers.lastOrNull { layer ->
-            val reachable = if (isMedia(layer)) onMediaAction != null else layer.tile != null && onTileTap != null
+            val reachable = when {
+                layer.isAppIcon -> onAppIconTap != null
+                isMedia(layer) -> onMediaAction != null
+                else -> layer.tile != null && onTileTap != null
+            }
             reachable && groupOf(layer.id) !in idleGroups && rects[layer.id]?.let { rect ->
-                val pad = rect.height() * TILE_TOUCH_PAD
+                val pad = rect.height() * if (layer.isAppIcon) 0.65f else TILE_TOUCH_PAD
                 x >= rect.left - pad && x <= rect.right + pad && y >= rect.top - pad && y <= rect.bottom + pad
             } == true
         }

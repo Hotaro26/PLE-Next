@@ -2,6 +2,14 @@
 <resources>
     <string name="dashboard_clock_title">XMorph Clock</string>
     <string name="dashboard_clock_short">Lockscreen &amp; home clock faces</string>
+    <string name="layer_app_icon">App Icon</string>
+    <string name="app_icon_pick">Choose App</string>
+    <string name="app_icon_search">Search apps</string>
+    <string name="app_icon_require_unlock">Require password</string>
+    <string name="app_icon_require_unlock_desc">Ask for lockscreen password/PIN when tapped</string>
+    <string name="app_icon_open_direct">Open directly</string>
+    <string name="app_icon_change">Change app</string>
+    <string name="app_icon_none">No app selected</string>
     <string name="xposed_description">Animated morphing clock faces for your lockscreen</string>
     <string name="tab_status">Status</string>
     <string name="tab_settings">Settings</string>

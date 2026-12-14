@@ -6,6 +6,7 @@ internal fun elementGlyph(kind: ElementKind): String = when (kind) {
     ElementKind.TEXT -> "\uE264"
     ElementKind.ICON -> "\uF09A"
     ElementKind.IMAGE -> "\uE3F4"
+    ElementKind.APP_ICON -> "\uE5C3"
     ElementKind.APP_WIDGET -> "\uE1BD"
     ElementKind.SMARTSPACE -> "\uE65F"
     ElementKind.CARD -> "\uEB54"

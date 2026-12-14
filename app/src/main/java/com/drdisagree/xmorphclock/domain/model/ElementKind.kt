@@ -13,6 +13,7 @@ enum class ElementKind {
     TEXT,
     ICON,
     IMAGE,
+    APP_ICON,
     APP_WIDGET,
     SMARTSPACE,
     CARD,

@@ -22,9 +22,12 @@ class CalendarReader(private val context: Context) {
     fun publish() {
         if (!hasPermission()) return
         val json = CalendarJsonMapper.toJson(read())
-        if (prefs.getString(PrefKeys.CALENDAR_JSON, null) == json) return
-        prefs.edit { putString(PrefKeys.CALENDAR_JSON, json) }
-        XposedServiceSource.edit { it.putString(PrefKeys.CALENDAR_JSON, json) }
+        if (prefs.getString(PrefKeys.CALENDAR_JSON, null) != json) {
+            prefs.edit { putString(PrefKeys.CALENDAR_JSON, json) }
+        }
+        if (XposedServiceSource.readString(PrefKeys.CALENDAR_JSON) != json) {
+            XposedServiceSource.edit { it.putString(PrefKeys.CALENDAR_JSON, json) }
+        }
     }
 
     private fun read(): List<CalendarEvent> {
@@ -33,8 +36,9 @@ class CalendarReader(private val context: Context) {
             ContentUris.appendId(builder, now - DAY_MS)
             ContentUris.appendId(builder, now + WINDOW_MS)
         }.build()
-        val selection = "${CalendarContract.Instances.VISIBLE} = 1 AND ${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}"
+        val selection = "${CalendarContract.Instances.VISIBLE} = 1 AND (${CalendarContract.Instances.SELF_ATTENDEE_STATUS} IS NULL OR ${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != ${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED})"
         val events = ArrayList<CalendarEvent>()
+        val seen = HashSet<String>()
         runCatching {
             context.contentResolver.query(uri, PROJECTION, selection, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { cursor ->
                 while (cursor.moveToNext()) {
@@ -42,12 +46,17 @@ class CalendarReader(private val context: Context) {
                     val begin = if (allDay) local(cursor.getLong(BEGIN)) else cursor.getLong(BEGIN)
                     val end = if (allDay) local(cursor.getLong(END)) else cursor.getLong(END)
                     if (end <= now) continue
-                    events += CalendarEvent(cursor.getString(TITLE).orEmpty(), begin, end, allDay, cursor.getString(LOCATION).orEmpty())
-                    if (events.size >= MAX_EVENTS) break
+                    val title = cursor.getString(TITLE).orEmpty()
+                    if (title.isBlank()) continue
+                    if (!seen.add("$title|$begin")) continue
+                    events += CalendarEvent(title, begin, end, allDay, cursor.getString(LOCATION).orEmpty())
+                    if (events.size >= MAX_QUERY_EVENTS) break
                 }
             }
         }
         return events
+            .sortedWith(compareBy<CalendarEvent> { it.allDay && it.begin <= now }.thenBy { it.begin })
+            .take(MAX_EVENTS)
     }
 
     private fun local(utc: Long): Long = utc - TimeZone.getDefault().getOffset(utc)
@@ -66,7 +75,8 @@ class CalendarReader(private val context: Context) {
         const val ALL_DAY = 3
         const val LOCATION = 4
         const val MAX_EVENTS = 8
+        const val MAX_QUERY_EVENTS = 64
         const val DAY_MS = 86_400_000L
-        const val WINDOW_MS = 7 * DAY_MS
+        const val WINDOW_MS = 30 * DAY_MS
     }
 }

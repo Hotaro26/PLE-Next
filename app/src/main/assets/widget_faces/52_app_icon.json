@@ -1,0 +1,73 @@
+{
+  "name": "App Icon",
+  "category": "controls",
+  "span": 1,
+  "layers": [
+    {
+      "id": "bg",
+      "type": "CARD",
+      "color": "#E61C1C1E",
+      "effect": "GLASS",
+      "aspect": 1.0,
+      "radius": 0.5,
+      "weight": 500,
+      "sleepWeight": 250,
+      "width": 100,
+      "height": 700,
+      "change": "NONE",
+      "sleepStyle": "HIDE"
+    },
+    {
+      "id": "icon",
+      "type": "APP_ICON",
+      "format": "com.android.settings|1",
+      "color": "#FFFFFF",
+      "effect": "SOLID",
+      "opacity": 1.0,
+      "aspect": 1.0,
+      "radius": 0.0,
+      "change": "NONE",
+      "sleepStyle": "THIN"
+    }
+  ],
+  "large": {
+    "stack": {
+      "width": 0.171,
+      "height": 0.171,
+      "children": [
+        {
+          "layer": "bg",
+          "size": 0.171,
+          "anchor": "CENTER"
+        },
+        {
+          "layer": "icon",
+          "size": 0.088,
+          "anchor": "CENTER"
+        }
+      ]
+    },
+    "x": 0.5,
+    "anchor": "CENTER"
+  },
+  "small": {
+    "stack": {
+      "width": 0.106,
+      "height": 0.106,
+      "children": [
+        {
+          "layer": "bg",
+          "size": 0.106,
+          "anchor": "CENTER"
+        },
+        {
+          "layer": "icon",
+          "size": 0.055,
+          "anchor": "CENTER"
+        }
+      ]
+    },
+    "x": 0.5,
+    "anchor": "CENTER"
+  }
+}

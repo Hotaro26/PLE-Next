@@ -245,7 +245,7 @@
                             android:layout_width="56dp"
                             android:layout_height="56dp"
                             android:layout_marginEnd="16dp"
-                            android:src="@drawable/img_drdisagree" />
+                            android:src="@drawable/img_hotaro26" />
 
                         <LinearLayout
                             android:layout_width="0dp"

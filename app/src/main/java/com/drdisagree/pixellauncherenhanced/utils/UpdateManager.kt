@@ -79,11 +79,11 @@ object UpdateManager {
 
     private class NoApkError : IOException("No APK in release")
 
-    private const val API_URL = "https://api.github.com/repos/Mahmud0808/PixelLauncherEnhanced/releases/latest"
-    private const val CHANGELOG_URL = "https://api.github.com/repos/Mahmud0808/PixelLauncherEnhanced/releases?per_page=30"
+    private const val API_URL = "https://api.github.com/repos/Hotaro26/PLE-Next/releases/latest"
+    private const val CHANGELOG_URL = "https://api.github.com/repos/Hotaro26/PLE-Next/releases?per_page=30"
     private const val DEV_RUNS_URL =
-        "https://api.github.com/repos/Mahmud0808/PixelLauncherEnhanced/actions/workflows/build_debug.yml/runs?branch=master&status=success&per_page=1"
-    const val RELEASES_URL = "https://github.com/Mahmud0808/PixelLauncherEnhanced/releases"
+        "https://api.github.com/repos/Hotaro26/PLE-Next/actions/workflows/build_debug.yml/runs?branch=master&status=success&per_page=1"
+    const val RELEASES_URL = "https://github.com/Hotaro26/PLE-Next/releases"
     private const val WEB_LATEST_URL = "$RELEASES_URL/latest"
     private const val TAG_PATH = "/tag/"
     const val DEV_BUILDS_URL = "https://t.me/DrDsProjectsChat/267103"

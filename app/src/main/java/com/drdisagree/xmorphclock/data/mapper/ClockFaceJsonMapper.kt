@@ -307,6 +307,7 @@ object ClockFaceJsonMapper {
         FaceLayerType.CARD,
         FaceLayerType.GAUGE,
         FaceLayerType.IMAGE,
+        FaceLayerType.APP_ICON,
         FaceLayerType.MEDIA_ART,
         FaceLayerType.APP_WIDGET,
         FaceLayerType.SMARTSPACE,

@@ -18,6 +18,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOT
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.WallpaperGlass
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
@@ -192,6 +193,38 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             return true
         }
 
+        val isNight = (view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val tintColorField = (view.getFieldSilently("mTintColor") as? Int) ?: 0
+        val tintAlpha = (tintPercent.coerceIn(0, 100) * 255 / 100)
+        val baseTint = when {
+            tintColorField != 0 -> tintColorField
+            isNight -> Color.BLACK
+            else -> Color.WHITE
+        }
+        val finalTint = if (tintAlpha > 0) {
+            ColorUtils.setAlphaComponent(baseTint, (tintAlpha * effectiveAlpha).roundToInt().coerceIn(0, 255))
+        } else {
+            Color.TRANSPARENT
+        }
+
+        if (WallpaperGlass.draw(
+                host = view,
+                canvas = canvas,
+                rect = cardRect,
+                corner = radii[0],
+                bottomCorner = radii[4],
+                blurRadius = blurDp * density,
+                tintColor = finalTint,
+                alpha = effectiveAlpha,
+                liquid = liquid,
+                style = style,
+                cornerRadii = radii
+            )
+        ) {
+            return true
+        }
+
         val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
         val blurRadius = (effectiveBlurDp * density).roundToInt()
 
@@ -211,21 +244,6 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             blur.callMethodSilently("setColor", Color.TRANSPARENT)
             blur.alpha = (effectiveAlpha * 255).roundToInt().coerceIn(0, 255)
             blur.draw(canvas)
-        }
-
-        val isNight = (view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val tintColorField = (view.getFieldSilently("mTintColor") as? Int) ?: 0
-        val tintAlpha = (tintPercent.coerceIn(0, 100) * 255 / 100)
-        val baseTint = when {
-            tintColorField != 0 -> tintColorField
-            isNight -> Color.BLACK
-            else -> Color.WHITE
-        }
-        val finalTint = if (tintAlpha > 0) {
-            ColorUtils.setAlphaComponent(baseTint, (tintAlpha * effectiveAlpha).roundToInt().coerceIn(0, 255))
-        } else {
-            Color.TRANSPARENT
         }
 
         if (Color.alpha(finalTint) > 0) {

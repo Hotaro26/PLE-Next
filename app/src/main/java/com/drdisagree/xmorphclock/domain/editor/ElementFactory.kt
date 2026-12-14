@@ -7,6 +7,7 @@ import com.drdisagree.xmorphclock.domain.model.FaceChangeStyle
 import com.drdisagree.xmorphclock.domain.model.FaceImage
 import com.drdisagree.xmorphclock.domain.model.FaceLayer
 import com.drdisagree.xmorphclock.domain.model.FaceLayerType
+import com.drdisagree.xmorphclock.domain.model.FaceTextEffect
 import com.drdisagree.xmorphclock.domain.model.FaceSleepStyle
 import com.drdisagree.xmorphclock.domain.model.FaceTile
 import com.drdisagree.xmorphclock.domain.model.GaugeSource
@@ -29,6 +30,7 @@ object ElementFactory {
         ElementKind.TEXT -> listOf(ElementSpec(label(FaceLayerType.TEXT, text), LABEL_SIZE))
         ElementKind.ICON -> listOf(ElementSpec(icon(FaceLayerType.TEXT).copy(format = DEFAULT_ICON, font = FILLED_SYMBOLS), ICON_SIZE))
         ElementKind.IMAGE -> emptyList()
+        ElementKind.APP_ICON -> emptyList()
         ElementKind.APP_WIDGET -> emptyList()
         ElementKind.SMARTSPACE -> listOf(
             ElementSpec(
@@ -126,6 +128,37 @@ object ElementFactory {
                 sleepOpacity = 0f
             ),
             IMAGE_SIZE
+        )
+    )
+
+    fun appIcon(packageName: String, requireUnlock: Boolean = true): List<ElementSpec> = listOf(
+        ElementSpec(
+            FaceLayer(
+                id = "",
+                type = FaceLayerType.CARD,
+                color = "#E61C1C1E",
+                effect = FaceTextEffect.GLASS,
+                aspect = 1f,
+                radius = 0.5f,
+                change = FaceChangeStyle.NONE,
+                sleepStyle = FaceSleepStyle.HIDE
+            ),
+            0.171f
+        ),
+        ElementSpec(
+            FaceLayer(
+                id = "",
+                type = FaceLayerType.APP_ICON,
+                format = "$packageName|${if (requireUnlock) 1 else 0}",
+                color = WHITE,
+                radius = 0f,
+                aspect = 1f,
+                opacity = 1f,
+                effect = FaceTextEffect.SOLID,
+                change = FaceChangeStyle.NONE,
+                sleepStyle = FaceSleepStyle.THIN
+            ),
+            0.088f
         )
     )
 
@@ -228,6 +261,8 @@ object ElementFactory {
     private const val SPACER_ASPECT = 15f
     private const val IMAGE_RADIUS = 0.12f
     private const val APP_WIDGET_RADIUS = 0.08f
+    private const val APP_ICON_RADIUS = 0.28f
+    private const val APP_ICON_SIZE = 0.28f
     private const val SMARTSPACE_SIZE = 0.92f
     private const val SMARTSPACE_ASPECT = 2.8f
 

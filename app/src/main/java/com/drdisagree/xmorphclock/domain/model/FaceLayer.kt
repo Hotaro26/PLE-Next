@@ -72,6 +72,9 @@ data class FaceLayer(
     val isAppWidget: Boolean
         get() = type == FaceLayerType.APP_WIDGET
 
+    val isAppIcon: Boolean
+        get() = type == FaceLayerType.APP_ICON
+
     val isSmartspace: Boolean
         get() = type == FaceLayerType.SMARTSPACE
 
@@ -79,7 +82,7 @@ data class FaceLayer(
         get() = isAppWidget || isSmartspace
 
     val isShape: Boolean
-        get() = isHand || type == FaceLayerType.CARD || type == FaceLayerType.GAUGE || isImage || isHosted || type == FaceLayerType.SPACER
+        get() = isHand || type == FaceLayerType.CARD || type == FaceLayerType.GAUGE || isImage || isAppIcon || isHosted || type == FaceLayerType.SPACER
 }
 
 private val TIME_TYPES = setOf(
