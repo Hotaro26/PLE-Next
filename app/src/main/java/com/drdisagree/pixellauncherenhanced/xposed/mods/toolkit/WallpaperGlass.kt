@@ -388,7 +388,7 @@ object WallpaperGlass {
         }
     }
 
-    private fun renderNode(node: RenderNode, width: Int, height: Int): Bitmap? {
+    internal fun renderNode(node: RenderNode, width: Int, height: Int): Bitmap? {
         val reader = ImageReader.newInstance(
             width,
             height,

@@ -26,6 +26,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookConstructor
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.LockscreenBackdrop
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
@@ -52,6 +53,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
     private val bgViews: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private val blurDrawables: MutableMap<View, Drawable> = Collections.synchronizedMap(WeakHashMap())
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val cardRect = RectF()
     private val cardPath = Path()
     private val fallbackRadii = FloatArray(8)
@@ -169,6 +171,19 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
         return statusBarState == STATUS_BAR_STATE_KEYGUARD
     }
 
+    private fun findNotificationRow(view: View): View {
+        var current: ViewParent? = view.parent
+        while (current is View) {
+            if (rowClass?.isInstance(current) == true ||
+                current.javaClass.name.endsWith(".ExpandableNotificationRow")
+            ) {
+                return current
+            }
+            current = current.parent
+        }
+        return view
+    }
+
     private fun drawNotificationBlur(view: View, canvas: Canvas, opacity: Float): Boolean {
         val mBackground = view.getFieldSilently("mBackground") as? Drawable ?: return false
         val bgAlpha = mBackground.alpha / 255f
@@ -223,36 +238,69 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             style.copy(outlineWidth = 0f, outlineOpacity = 0f)
         }
 
+        val frostedBlurDp = 12f + (blurIntensity.coerceIn(0, 100) / 100f) * 48f
+        val effectiveBlurDp = if (liquid) (blurIntensity.coerceIn(0, 100) / 100f) * 26f else frostedBlurDp
+        val liveShader = LockscreenBackdrop.shaderFor(
+            host = view,
+            skipView = findNotificationRow(view),
+            bounds = cardRect,
+            blurDp = effectiveBlurDp,
+            liquid = liquid,
+            stateExtra = style.saturation.roundToInt()
+        )
+
         if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val intensity = blurIntensity.coerceIn(0, 100) / 100f
-            val glassShader = WallpaperGlass.clockGlassShader(view, (intensity * 26f) * density)
+            val glassShader = liveShader ?: WallpaperGlass.clockGlassShader(view, (intensity * 26f) * density)
             if (glassShader != null) {
+                if (liveShader != null && !WallpaperGlass.isAvailable()) {
+                    drawLiveWallpaperBlur(view, canvas, radii, (frostedBlurDp * 0.6f).coerceAtLeast(4f) * density, effectiveAlpha)
+                }
                 val renderer = textGlassRenderer ?: TextGlassRenderer().also { textGlassRenderer = it }
                 cardPath.reset()
                 cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
                 val key = "notif_${radii[0].roundToInt()}_${radii[4].roundToInt()}"
-                val tintAmount = (tintPercent.coerceIn(0, 100) / 100f) * 0.45f
-                val effectiveBlur = (1.5f + intensity * 2.0f) * density
-                val effectiveRefraction = (style.refraction.coerceAtLeast(0.1f)) * 10f * density
-                val effectiveRim = (0.5f + style.rim * 0.7f) * density
+                val tintRatio = tintPercent.coerceIn(0, 100) / 100f
+                val glassTint = if (tintColorField != 0 && isNight) tintColorField else Color.BLACK
+                val tintAmount = tintRatio * 0.25f
+                val exposure = (1f - tintRatio * 0.22f).coerceIn(0.65f, 1f)
+                val effectiveBlur = 1.5f + intensity * 1.2f
+                val effectiveRefraction = style.refraction.coerceAtLeast(0.1f) * 10f
+                val effectiveRim = 0.5f + style.rim * 0.7f
                 renderer.draw(
                     canvas = canvas,
                     path = cardPath,
                     key = key,
                     image = glassShader,
                     alpha = (effectiveAlpha * 255).roundToInt().coerceIn(0, 255),
-                    tint = baseTint,
+                    tint = glassTint,
                     tintAmount = tintAmount,
                     rim = effectiveRim,
                     refraction = effectiveRefraction,
                     blur = effectiveBlur,
-                    exposure = 1f
+                    exposure = exposure
                 )
                 return true
             }
         }
 
-        val frostedBlurDp = 12f + (blurIntensity.coerceIn(0, 100) / 100f) * 48f
+        if (liveShader != null) {
+            if (!WallpaperGlass.isAvailable()) {
+                drawLiveWallpaperBlur(view, canvas, radii, frostedBlurDp * density, effectiveAlpha)
+            }
+            cardPath.reset()
+            cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
+            backdropPaint.shader = liveShader
+            backdropPaint.alpha = (effectiveAlpha * 255).roundToInt().coerceIn(0, 255)
+            canvas.drawPath(cardPath, backdropPaint)
+            backdropPaint.shader = null
+            if (Color.alpha(finalTint) > 0) {
+                fillPaint.color = finalTint
+                canvas.drawPath(cardPath, fillPaint)
+            }
+            return true
+        }
+
         if (WallpaperGlass.draw(
                 host = view,
                 canvas = canvas,
@@ -270,14 +318,32 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             return true
         }
 
-        val effectiveBlurDp = if (liquid) (frostedBlurDp * 0.6f).coerceAtLeast(4f) else frostedBlurDp
-        val blurRadius = (effectiveBlurDp * density).roundToInt()
+        val fallbackBlurDp = if (liquid) (frostedBlurDp * 0.6f).coerceAtLeast(4f) else frostedBlurDp
+        drawLiveWallpaperBlur(view, canvas, radii, fallbackBlurDp * density, effectiveAlpha)
 
+        if (Color.alpha(finalTint) > 0) {
+            cardPath.reset()
+            cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
+            fillPaint.color = finalTint
+            canvas.drawPath(cardPath, fillPaint)
+        }
+
+        return true
+    }
+
+    private fun drawLiveWallpaperBlur(
+        view: View,
+        canvas: Canvas,
+        radii: FloatArray,
+        blurPx: Float,
+        effectiveAlpha: Float
+    ) {
+        val blurRadius = blurPx.roundToInt()
+        if (blurRadius <= 0) return
         val blur = blurDrawables[view] ?: (view.callMethodSilently("getViewRootImpl")
             ?.callMethodSilently("createBackgroundBlurDrawable") as? Drawable)
             ?.also { blurDrawables[view] = it }
-
-        if (blur != null && blurRadius > 0) {
+        if (blur != null) {
             blur.setBounds(
                 cardRect.left.roundToInt(),
                 cardRect.top.roundToInt(),
@@ -290,15 +356,6 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             blur.alpha = (effectiveAlpha * 255).roundToInt().coerceIn(0, 255)
             blur.draw(canvas)
         }
-
-        if (Color.alpha(finalTint) > 0) {
-            cardPath.reset()
-            cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
-            fillPaint.color = finalTint
-            canvas.drawPath(cardPath, fillPaint)
-        }
-
-        return true
     }
 
     companion object {

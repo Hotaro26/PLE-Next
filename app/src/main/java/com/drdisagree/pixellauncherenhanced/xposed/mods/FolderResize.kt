@@ -786,6 +786,14 @@ class FolderResize(context: Context) : ModPack(context) {
         private var paramsClass: Class<*>? = null
         private var bubbleTextViewClass: Class<*>? = null
 
+        fun expandedPlacements(folderIcon: View): List<Placement>? {
+            if (!enabled || !folderIcon.isMultiSpan()) return null
+            return folderIcon.snapshot()?.placements
+        }
+
+        fun expandedBounds(folderIcon: View): RectF? =
+            if (enabled && folderIcon.isMultiSpan()) folderIcon.drawnBounds() else null
+
         fun Any?.setSpans(spanX: Int, spanY: Int) {
             setFieldSilently("spanX", spanX)
             setFieldSilently("spanY", spanY)

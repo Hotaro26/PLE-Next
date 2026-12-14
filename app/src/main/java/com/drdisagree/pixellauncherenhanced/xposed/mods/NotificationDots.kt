@@ -32,6 +32,8 @@ import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getAnyFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.log
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
@@ -40,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 class NotificationDots(context: Context) : ModPack(context) {
 
@@ -47,6 +50,7 @@ class NotificationDots(context: Context) : ModPack(context) {
     private var blockListEnabled = false
     private var blockList: Set<String> = emptySet()
     private val pendingCount = ThreadLocal<Int?>()
+    private val pendingExpandedFolder = ThreadLocal<View?>()
     private var showAvatar = false
     private val avatars = ConcurrentHashMap<String, Avatar>()
     private val pendingAvatar = ThreadLocal<Avatar?>()
@@ -125,30 +129,39 @@ class NotificationDots(context: Context) : ModPack(context) {
             }
 
         findClass("com.android.launcher3.folder.FolderIcon")
-            .hookMethod("drawDot")
+            .hookMethod("drawDot", "dispatchDraw")
             .suppressError()
             .runBefore { param ->
+                val folderIcon = param.thisObject as? View ?: return@runBefore
+                if (FolderResize.expandedBounds(folderIcon) != null) {
+                    pendingExpandedFolder.set(folderIcon)
+                }
+
                 if (!showCount && !blockListEnabled) return@runBefore
 
-                val icons = (param.thisObject.getFieldSilently("mFolder")
+                val icons = (folderIcon.getFieldSilently("mFolder")
                     .callMethodSilently("getIconsInReadingOrder") as? List<*>)
                     .orEmpty()
                     .filterIsInstance<View>()
                     .filter { it.dotCount() > 0 }
 
                 val visibleCount = if (icons.isEmpty()) {
-                    param.thisObject.getFieldSilently("mDotInfo").notificationCount()
+                    folderIcon.getFieldSilently("mDotInfo").notificationCount()
                 } else {
                     icons.filterNot { it.isDotBlocked() }.sumOf { it.dotCount() }
                 }
 
                 if (visibleCount <= 0 && icons.isNotEmpty()) {
-                    param.result = null
+                    if (param.method.name == "drawDot") param.result = null
                     return@runBefore
                 }
                 if (showCount) pendingCount.set(visibleCount)
             }
-            .runAfter { pendingCount.remove() }
+            .runAfter {
+                pendingExpandedFolder.remove()
+                pendingAvatar.remove()
+                pendingCount.remove()
+            }
 
         findClass("com.android.launcher3.icons.DotRenderer")
             .hookMethod("draw")
@@ -156,6 +169,18 @@ class NotificationDots(context: Context) : ModPack(context) {
             .runBefore { param ->
                 val canvas = param.args.getOrNull(0) as? Canvas ?: return@runBefore
                 val params = param.args.getOrNull(1) ?: return@runBefore
+                pendingExpandedFolder.get()?.let { folderIcon ->
+                    pendingExpandedFolder.remove()
+                    FolderResize.expandedBounds(folderIcon)?.let { bounds ->
+                        val cornerBox = min(bounds.width(), bounds.height()) * 0.38f
+                        (params.getFieldSilently("iconBounds") as? Rect)?.set(
+                            (bounds.right - cornerBox).roundToInt(),
+                            bounds.top.roundToInt(),
+                            bounds.right.roundToInt(),
+                            (bounds.top + cornerBox).roundToInt()
+                        )
+                    }
+                }
                 pendingAvatar.get()?.let { avatar ->
                     if (drawAvatar(canvas, param.thisObject, params, avatar)) {
                         param.result = null

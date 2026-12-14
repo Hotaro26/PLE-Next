@@ -23,6 +23,7 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHO
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
+import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.LockscreenBackdrop
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.WallpaperGlass
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
@@ -166,6 +167,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
         private var blurDrawable: Drawable? = null
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val circleRect = RectF()
         private val circlePath = Path()
         private var currentAlpha = 255
@@ -217,28 +219,31 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             }
 
             circleRect.set(bounds)
+            val liveShader = LockscreenBackdrop.shaderFor(
+                host = host,
+                skipView = host,
+                bounds = circleRect,
+                blurDp = blurDp.toFloat(),
+                liquid = liquid,
+                stateExtra = style.saturation.roundToInt()
+            ) { invalidateSelf() }
+
             if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val intensity = (blurDp / 24f).coerceIn(0f, 2f)
-                val glassShader = WallpaperGlass.clockGlassShader(host, blurDp * density)
+                val glassShader = liveShader ?: WallpaperGlass.clockGlassShader(host, blurDp * density)
                 if (glassShader != null) {
                     val renderer = textGlassRenderer ?: TextGlassRenderer().also { textGlassRenderer = it }
                     circlePath.reset()
                     circlePath.addOval(circleRect, Path.Direction.CW)
-                    val baseTint = if (activated) {
-                        if (isNight) Color.WHITE else Color.BLACK
-                    } else if (isNight) {
-                        Color.BLACK
-                    } else {
-                        Color.WHITE
+                    val tintRatio = tintPercent.coerceIn(0, 100) / 100f
+                    val baseTint = if (activated) Color.WHITE else Color.BLACK
+                    val tintAmount = if (activated) maxOf(0.45f, tintRatio * 0.25f) else tintRatio * 0.25f
+                    val exposure = if (activated) 1f else (1f - tintRatio * 0.22f).coerceIn(0.65f, 1f)
+                    val effectiveBlur = 1.5f + (blurDp / 24f).coerceIn(0f, 2f) * 1.0f
+                    val effectiveRefraction = style.refraction.coerceAtLeast(0.1f) * 10f
+                    val effectiveRim = (0.5f + style.rim * 0.7f)
+                    if (liveShader != null && !WallpaperGlass.isAvailable()) {
+                        drawLiveWallpaperBlur(canvas, radius, (blurDp * 0.6f).coerceAtLeast(4f) * density)
                     }
-                    val tintAmount = if (activated) {
-                        maxOf(0.5f, (tintPercent.coerceIn(0, 100) / 100f) * 0.45f)
-                    } else {
-                        (tintPercent.coerceIn(0, 100) / 100f) * 0.45f
-                    }
-                    val effectiveBlur = (1.5f + intensity * 1.5f) * density
-                    val effectiveRefraction = style.refraction.coerceAtLeast(0.1f) * 10f * density
-                    val effectiveRim = (0.5f + style.rim * 0.7f) * density
                     renderer.draw(
                         canvas = canvas,
                         path = circlePath,
@@ -250,10 +255,27 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
                         rim = effectiveRim,
                         refraction = effectiveRefraction,
                         blur = effectiveBlur,
-                        exposure = 1f
+                        exposure = exposure
                     )
                     return
                 }
+            }
+
+            if (liveShader != null) {
+                if (!WallpaperGlass.isAvailable()) {
+                    drawLiveWallpaperBlur(canvas, radius, (blurDp * 1.6f).coerceAtLeast(12f) * density)
+                }
+                circlePath.reset()
+                circlePath.addOval(circleRect, Path.Direction.CW)
+                backdropPaint.shader = liveShader
+                backdropPaint.alpha = currentAlpha
+                canvas.drawPath(circlePath, backdropPaint)
+                backdropPaint.shader = null
+                if (Color.alpha(fillColor) > 0) {
+                    fillPaint.color = fillColor
+                    canvas.drawCircle(cx, cy, radius, fillPaint)
+                }
+                return
             }
 
             val frostedStyle = style.copy(outlineWidth = 0f, outlineOpacity = 0f)
@@ -272,25 +294,31 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
                 )
             ) return
 
-            val effectiveBlurDp = if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()
-            val blurRadius = (effectiveBlurDp * density).roundToInt()
+            drawLiveWallpaperBlur(
+                canvas,
+                radius,
+                (if (liquid) (blurDp * 0.6f).coerceAtLeast(4f) else blurDp.toFloat()) * density
+            )
 
+            if (Color.alpha(fillColor) > 0) {
+                fillPaint.color = fillColor
+                canvas.drawCircle(cx, cy, radius, fillPaint)
+            }
+        }
+
+        private fun drawLiveWallpaperBlur(canvas: Canvas, radius: Float, blurPx: Float) {
+            val blurRadius = blurPx.roundToInt()
+            if (blurRadius <= 0) return
             val blur = blurDrawable ?: (host.callMethodSilently("getViewRootImpl")
                 ?.callMethodSilently("createBackgroundBlurDrawable") as? Drawable)
                 ?.also { blurDrawable = it }
-
-            if (blur != null && blurRadius > 0) {
+            if (blur != null) {
                 blur.bounds = bounds
                 blur.callMethodSilently("setCornerRadius", radius)
                 blur.callMethodSilently("setBlurRadius", blurRadius)
                 blur.callMethodSilently("setColor", Color.TRANSPARENT)
                 blur.alpha = currentAlpha
                 blur.draw(canvas)
-            }
-
-            if (Color.alpha(fillColor) > 0) {
-                fillPaint.color = fillColor
-                canvas.drawCircle(cx, cy, radius, fillPaint)
             }
         }
 
