@@ -127,9 +127,13 @@ class FolderResizeFrame private constructor(
         var right = end[0]
         var bottom = end[1]
         if (resizing) {
-            val edge = icon.scaledBackgroundBounds(false)?.let { map(it.right, it.bottom) } ?: end
-            right = (startRight + dragX).coerceIn(edge[0] - stepWidth, edge[0] + stepWidth)
-            bottom = (startBottom + dragY).coerceIn(edge[1] - stepHeight, edge[1] + stepHeight)
+            val params = icon.layoutParams
+            val curSpanX = params.getFieldSilently("cellHSpan") as? Int ?: startSpanX
+            val curSpanY = params.getFieldSilently("cellVSpan") as? Int ?: startSpanY
+            val edgeRight = startRight + (curSpanX - startSpanX) * stepWidth
+            val edgeBottom = startBottom + (curSpanY - startSpanY) * stepHeight
+            right = (startRight + dragX).coerceIn(edgeRight - stepWidth, edgeRight + stepWidth)
+            bottom = (startBottom + dragY).coerceIn(edgeBottom - stepHeight, edgeBottom + stepHeight)
         } else if (snapFraction > 0f) {
             right += (releaseRight - right) * snapFraction
             bottom += (releaseBottom - bottom) * snapFraction
@@ -140,9 +144,8 @@ class FolderResizeFrame private constructor(
         right = right.coerceAtLeast(left + minSize)
         bottom = bottom.coerceAtLeast(top + minSize)
         val baseCorner = icon.drawnCorner(bounds) * scale
-        val baseHalf = min(baseWidth, baseHeight) / 2f
         val half = min(right - left, bottom - top) / 2f
-        val radius = if (baseCorner >= baseHalf - 0.5f) half else min(baseCorner, half)
+        val radius = min(baseCorner, half)
         val path = if (resizing || snapFraction > 0f) null else icon.outlinePath(bounds)
         if (outline.left == left && outline.top == top && outline.right == right &&
             outline.bottom == bottom && corner == radius && hasShapePath == (path != null)

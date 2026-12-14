@@ -4,7 +4,7 @@
 <b>PLE-Next</b> is an active feature fork of <a href="https://github.com/Mahmud0808/PixelLauncherEnhanced">Pixel Launcher Enhanced</a>, combining deep Pixel Launcher &amp; Launcher3 customization, a unified <b>Soft Blur / Liquid Glass</b> engine, <b>Smart App Grouping</b>, and full <b>XMorphClock</b> lockscreen &amp; widget integration in one Xposed module.
 </p>
 
-## 🚀 Why PLE-Next?
+## Why PLE-Next?
 
 PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur rendering, lockscreen clock &amp; shortcut widgets, and smart drawer organization:
 
@@ -20,7 +20,7 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
   <a href="https://github.com/Hotaro26/PLE-Next/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/Hotaro26/PLE-Next?color=%236750A4&style=for-the-badge" alt="Latest Release"></a>
 </p>
 
-# ✨ Highlights in PLE-Next
+# Highlights in PLE-Next
 
 - **XMorphClock Lockscreen &amp; Widget Studio**
   - Integrated directly into PLE-Next's Home tab via a dedicated XMorphClock card and shared Xposed service.
@@ -35,30 +35,30 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
   - **Pinned Apps Row &amp; Smart Drawer Manager:** Create, rename, drag-and-drop reorder, reset auto-groups, toggle system/hidden apps, and return apps from deleted bags back to their auto-categories.
   - **Smart Drawer Backup &amp; Restore:** Export and import Smart Drawer configuration as JSON directly in Smart Drawer Settings.
 
-# 🌟 Feature List
+# Feature List
 
-> ✅ Fully supported
-> ⚠️ Partially supported
-> 🚫 Not supported
+> Yes: Fully supported
+> Partial: Partially supported
+> No: Not supported
 
 <details>
 <summary>Home screen</summary>
 
 | Feature                     | Pixel Launcher | Launcher3 Launcher |
 |-----------------------------|:--------------:|:------------------:|
-| Homescreen columns and rows |       ✅        |         ✅          |
-| Icon labels on desktop      |       ✅        |         ✅          |
-| Page transitions            |       ✅        |         ✅          |
-| Endless page scrolling      |       ✅        |         ✅          |
-| Hide At A Glance            |       ✅        |         ✅          |
-| At A Glance frosted and liquid glass |       ✅        |         🚫          |
-| Lock layout                 |       ✅        |         ✅          |
-| Wallpaper zooming           |       ✅        |         ✅          |
-| Hide statusbar              |       ✅        |         ✅          |
-| Hide top shadow             |       ✅        |         ✅          |
-| Dark statusbar icon         |       ✅        |         ✅          |
-| Hide page indicator         |       ✅        |         ✅          |
-| Dark page indicator         |       ✅        |         ✅          |
+| Homescreen columns and rows |       Yes        |         Yes          |
+| Icon labels on desktop      |       Yes        |         Yes          |
+| Page transitions            |       Yes        |         Yes          |
+| Endless page scrolling      |       Yes        |         Yes          |
+| Hide At A Glance            |       Yes        |         Yes          |
+| At A Glance frosted and liquid glass |       Yes        |         No          |
+| Lock layout                 |       Yes        |         Yes          |
+| Wallpaper zooming           |       Yes        |         Yes          |
+| Hide statusbar              |       Yes        |         Yes          |
+| Hide top shadow             |       Yes        |         Yes          |
+| Dark statusbar icon         |       Yes        |         Yes          |
+| Hide page indicator         |       Yes        |         Yes          |
+| Dark page indicator         |       Yes        |         Yes          |
 
 </details>
 
@@ -67,15 +67,15 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                             | Pixel Launcher | Launcher3 Launcher |
 |-------------------------------------|:--------------:|:------------------:|
-| Disable dock                        |       ✅        |         ✅          |
-| Hide desktop search bar             |       ✅        |         ✅          |
-| Search bar above dock icons         |       ✅        |         ✅          |
-| Dock frosted and liquid glass       |       ✅        |         ✅          |
-| Dock tint color                     |       ✅        |         ✅          |
-| Floating or attached dock           |       ✅        |         ✅          |
-| Dock margin, padding and corner     |       ✅        |         ✅          |
-| Dock top and bottom spacing         |       ✅        |         ✅          |
-| Search bar frosted and liquid glass |       ✅        |         🚫          |
+| Disable dock                        |       Yes        |         Yes          |
+| Hide desktop search bar             |       Yes        |         Yes          |
+| Search bar above dock icons         |       Yes        |         Yes          |
+| Dock frosted and liquid glass       |       Yes        |         Yes          |
+| Dock tint color                     |       Yes        |         Yes          |
+| Floating or attached dock           |       Yes        |         Yes          |
+| Dock margin, padding and corner     |       Yes        |         Yes          |
+| Dock top and bottom spacing         |       Yes        |         Yes          |
+| Search bar frosted and liquid glass |       Yes        |         No          |
 
 </details>
 
@@ -84,11 +84,11 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                         | Pixel Launcher | Launcher3 Launcher |
 |---------------------------------|:--------------:|:------------------:|
-| Folder columns and rows         |       ✅        |         ✅          |
-| Tap folder to open first app    |       ✅        |         ✅          |
-| Folder cover mode               |       ✅        |         ✅          |
-| Folder frosted and liquid glass |       ✅        |         ✅          |
-| Folder background tint          |       ✅        |         ✅          |
+| Folder columns and rows         |       Yes        |         Yes          |
+| Tap folder to open first app    |       Yes        |         Yes          |
+| Folder cover mode               |       Yes        |         Yes          |
+| Folder frosted and liquid glass |       Yes        |         Yes          |
+| Folder background tint          |       Yes        |         Yes          |
 
 </details>
 
@@ -97,9 +97,9 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                         | Pixel Launcher | Launcher3 Launcher |
 |---------------------------------|:--------------:|:------------------:|
-| Free widget resizing            |       ✅        |         ✅          |
-| Widget frosted and liquid glass |       ✅        |         ✅          |
-| Remove widget backgrounds       |       ✅        |         ✅          |
+| Free widget resizing            |       Yes        |         Yes          |
+| Widget frosted and liquid glass |       Yes        |         Yes          |
+| Remove widget backgrounds       |       Yes        |         Yes          |
 
 </details>
 
@@ -108,27 +108,27 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                                  | Pixel Launcher | Launcher3 Launcher |
 |------------------------------------------|:--------------:|:------------------:|
-| App drawer columns                       |       ✅        |         ✅          |
-| Row height multiplier                    |       ✅        |         ✅          |
-| Icon labels in app drawer                |       ✅        |         ✅          |
-| Show long app names                      |       ✅        |         ✅          |
-| Hide apps from app drawer                |       ✅        |         ✅          |
-| Search hidden apps                       |       ✅        |         ✅          |
-| Toggle hidden apps from homescreen popup |       ✅        |         ✅          |
-| App drawer background opacity            |       ✅        |         ✅          |
-| Hide scrollbar                           |       ✅        |         ✅          |
-| Hide drag handle                         |       ✅        |         ✅          |
-| Scroll fade                              |       ✅        |         ✅          |
-| Toggle app search bar                    |       ✅        |         ✅          |
-| App search bar frosted and liquid glass  |       ✅        |         ✅          |
-| Quick launch                             |       ✅        |         ✅          |
-| App drawer tabs                          |       ✅        |         ✅          |
-| Tabs at the bottom                       |       ✅        |         ✅          |
-| Edit apps in built-in tabs               |       ✅        |         ✅          |
-| Disable app drawer                       |       ✅        |         ✅          |
-| Smart Drawer (smart app grouping)        |       ✅        |         ✅          |
-| Smart Drawer pinned apps row             |       ✅        |         ✅          |
-| Custom Smart Drawer group order & icons  |       ✅        |         ✅          |
+| App drawer columns                       |       Yes        |         Yes          |
+| Row height multiplier                    |       Yes        |         Yes          |
+| Icon labels in app drawer                |       Yes        |         Yes          |
+| Show long app names                      |       Yes        |         Yes          |
+| Hide apps from app drawer                |       Yes        |         Yes          |
+| Search hidden apps                       |       Yes        |         Yes          |
+| Toggle hidden apps from homescreen popup |       Yes        |         Yes          |
+| App drawer background opacity            |       Yes        |         Yes          |
+| Hide scrollbar                           |       Yes        |         Yes          |
+| Hide drag handle                         |       Yes        |         Yes          |
+| Scroll fade                              |       Yes        |         Yes          |
+| Toggle app search bar                    |       Yes        |         Yes          |
+| App search bar frosted and liquid glass  |       Yes        |         Yes          |
+| Quick launch                             |       Yes        |         Yes          |
+| App drawer tabs                          |       Yes        |         Yes          |
+| Tabs at the bottom                       |       Yes        |         Yes          |
+| Edit apps in built-in tabs               |       Yes        |         Yes          |
+| Disable app drawer                       |       Yes        |         Yes          |
+| Smart Drawer (smart app grouping)        |       Yes        |         Yes          |
+| Smart Drawer pinned apps row             |       Yes        |         Yes          |
+| Custom Smart Drawer group order & icons  |       Yes        |         Yes          |
 
 </details>
 
@@ -137,27 +137,27 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                        | Pixel Launcher | Launcher3 Launcher |
 |--------------------------------|:--------------:|:------------------:|
-| Icon packs with fallback order |       ✅        |         ✅          |
-| Themed icon packs              |       ✅        |         ✅          |
-| Per-app icons                  |       ✅        |         ✅          |
-| Per-app themed icons           |       ✅        |         ✅          |
-| Separate home screen icons     |       ✅        |         ✅          |
-| Rename apps and shortcuts      |       ✅        |         ✅          |
-| Home screen shortcut icons     |       ✅        |         ✅          |
-| Custom icon shape              |       ✅        |         ✅          |
-| Icon size                      |       ✅        |         ✅          |
-| Text size                      |       ✅        |         ✅          |
-| Remove shortcut icon badge     |       ✅        |         ✅          |
-| Themed icons                   |       ✅        |         ✅          |
-| Themed icons in app drawer     |       ✅        |         ✅          |
-| Force themed icons             |       ✅        |         ✅          |
-| Frosted and liquid glass icons |       ✅        |         ✅          |
-| Custom themed icon color       |       ✅        |         ✅          |
-| Notification dot count         |       ✅        |         ✅          |
-| Hide notification dots per app |       ✅        |         ✅          |
-| Edit app in app popup          |       ✅        |         ✅          |
-| Kill app in app popup          |       ✅        |         ✅          |
-| Uninstall in app popup         |       ✅        |         ✅          |
+| Icon packs with fallback order |       Yes        |         Yes          |
+| Themed icon packs              |       Yes        |         Yes          |
+| Per-app icons                  |       Yes        |         Yes          |
+| Per-app themed icons           |       Yes        |         Yes          |
+| Separate home screen icons     |       Yes        |         Yes          |
+| Rename apps and shortcuts      |       Yes        |         Yes          |
+| Home screen shortcut icons     |       Yes        |         Yes          |
+| Custom icon shape              |       Yes        |         Yes          |
+| Icon size                      |       Yes        |         Yes          |
+| Text size                      |       Yes        |         Yes          |
+| Remove shortcut icon badge     |       Yes        |         Yes          |
+| Themed icons                   |       Yes        |         Yes          |
+| Themed icons in app drawer     |       Yes        |         Yes          |
+| Force themed icons             |       Yes        |         Yes          |
+| Frosted and liquid glass icons |       Yes        |         Yes          |
+| Custom themed icon color       |       Yes        |         Yes          |
+| Notification dot count         |       Yes        |         Yes          |
+| Hide notification dots per app |       Yes        |         Yes          |
+| Edit app in app popup          |       Yes        |         Yes          |
+| Kill app in app popup          |       Yes        |         Yes          |
+| Uninstall in app popup         |       Yes        |         Yes          |
 
 </details>
 
@@ -166,11 +166,11 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                        | Pixel Launcher | Launcher3 Launcher |
 |--------------------------------|:--------------:|:------------------:|
-| Double tap actions             |       ✅        |         ✅          |
-| Pinch in and out actions       |       ✅        |         ✅          |
-| Icon swipe up and down actions |       ✅        |         ✅          |
-| Hide gesture indicator         |       ✅        |         ✅          |
-| Hide navigation bar space      |       ✅        |         ✅          |
+| Double tap actions             |       Yes        |         Yes          |
+| Pinch in and out actions       |       Yes        |         Yes          |
+| Icon swipe up and down actions |       Yes        |         Yes          |
+| Hide gesture indicator         |       Yes        |         Yes          |
+| Hide navigation bar space      |       Yes        |         Yes          |
 
 </details>
 
@@ -179,17 +179,17 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                    | Pixel Launcher | Launcher3 Launcher |
 |----------------------------|:--------------:|:------------------:|
-| Disable recents live tile  |       ✅        |         ✅          |
-| Kill app in recents        |       ✅        |         ✅          |
-| Uninstall in recents       |       ✅        |         ✅          |
-| Lock apps in recents       |       ✅        |         ✅          |
-| Freeform mode gesture      |       ✅        |         ✅          |
-| Clear all button           |       ✅        |         ✅          |
-| Fixed button width         |       ✅        |         ✅          |
-| Remove screenshot button   |       ✅        |         ✅          |
-| Disable selection          |       ✅        |         🚫          |
-| Memory info in recents     |       ✅        |         ✅          |
-| Recents background opacity |       ✅        |         ✅          |
+| Disable recents live tile  |       Yes        |         Yes          |
+| Kill app in recents        |       Yes        |         Yes          |
+| Uninstall in recents       |       Yes        |         Yes          |
+| Lock apps in recents       |       Yes        |         Yes          |
+| Freeform mode gesture      |       Yes        |         Yes          |
+| Clear all button           |       Yes        |         Yes          |
+| Fixed button width         |       Yes        |         Yes          |
+| Remove screenshot button   |       Yes        |         Yes          |
+| Disable selection          |       Yes        |         No          |
+| Memory info in recents     |       Yes        |         Yes          |
+| Recents background opacity |       Yes        |         Yes          |
 
 </details>
 
@@ -198,14 +198,14 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                    | Pixel Launcher | Launcher3 Launcher |
 |----------------------------|:--------------:|:------------------:|
-| Back up home screen layout |       ✅        |         ✅          |
-| Restore home screen layout |       ✅        |         ✅          |
-| Back up app drawer layout  |       ✅        |         ✅          |
-| Restore app drawer layout  |       ✅        |         ✅          |
-| Back up Smart Drawer       |       ✅        |         ✅          |
-| Restore Smart Drawer       |       ✅        |         ✅          |
-| Back up settings           |       ✅        |         ✅          |
-| Restore settings           |       ✅        |         ✅          |
+| Back up home screen layout |       Yes        |         Yes          |
+| Restore home screen layout |       Yes        |         Yes          |
+| Back up app drawer layout  |       Yes        |         Yes          |
+| Restore app drawer layout  |       Yes        |         Yes          |
+| Back up Smart Drawer       |       Yes        |         Yes          |
+| Restore Smart Drawer       |       Yes        |         Yes          |
+| Back up settings           |       Yes        |         Yes          |
+| Restore settings           |       Yes        |         Yes          |
 
 </details>
 
@@ -214,14 +214,14 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 | Feature                                  | Pixel Launcher | Launcher3 Launcher |
 |------------------------------------------|:--------------:|:------------------:|
-| Prevent wallpaper dimming caused restart |       ✅        |         ✅          |
-| Developer options                        |       ✅        |         🚫          |
-| Show entry in launcher settings          |       ✅        |         ✅          |
-| Show entry in homescreen popup           |       ✅        |         ✅          |
+| Prevent wallpaper dimming caused restart |       Yes        |         Yes          |
+| Developer options                        |       Yes        |         No          |
+| Show entry in launcher settings          |       Yes        |         Yes          |
+| Show entry in homescreen popup           |       Yes        |         Yes          |
 
 </details>
 
-# 🛠 Requirements
+# Requirements
 
 - **Root access:** A few features require root to function properly.
 
@@ -229,7 +229,7 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 - **Android version:** Android 12 or newer is required.
 
-# 🔧 Installation
+# Installation
 
 1. Download and install the latest [PLE-Next APK](https://github.com/Hotaro26/PLE-Next/releases).
 
@@ -239,9 +239,9 @@ PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur re
 
 4. Restart System UI / force close your launcher.
 
-5. Enjoy your new launcher &amp; lockscreen features! 🎉
+5. Enjoy your new launcher &amp; lockscreen features!
 
-# 📝 Notes
+# Notes
 
 This module is compatible with devices using:
 
@@ -261,7 +261,7 @@ Root access is a requirement for the following features:
 
 - Restart launcher
 
-# 🌍 Translations
+# Translations
 
 Want to help translate Pixel Launcher Enhanced into your language? You can contribute translations on
 our [Crowdin platform](https://crowdin.com/project/pixellauncher-enhanced).

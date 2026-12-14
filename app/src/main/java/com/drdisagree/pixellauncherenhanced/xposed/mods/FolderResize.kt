@@ -101,11 +101,15 @@ class FolderResize(context: Context) : ModPack(context) {
                     }
                     if (icon.isMultiSpan() && buildParams(param.thisObject, icon, list)) param.result = null
                 }, after = { param ->
+                    val icon = param.thisObject.getFieldSilently("mIcon") as? View ?: return@runAround
                     @Suppress("UNCHECKED_CAST")
-                    val old = param.getObjectExtra(OLD_PARAMS) as? List<Pair<Any, FloatArray>> ?: return@runAround
-                    val icon = param.thisObject.getFieldSilently("mIcon") as View
-                    @Suppress("UNCHECKED_CAST")
-                    animateResize(icon, param.args[1] as ArrayList<Any?>, old)
+                    val old = param.getObjectExtra(OLD_PARAMS) as? List<Pair<Any, FloatArray>>
+                    if (old != null) {
+                        @Suppress("UNCHECKED_CAST")
+                        animateResize(icon, param.args[1] as ArrayList<Any?>, old)
+                    } else {
+                        icon.setExtraField(DRAWN_SPANS, icon.spans())
+                    }
                 })
 
             hookMethod("draw")
@@ -113,12 +117,15 @@ class FolderResize(context: Context) : ModPack(context) {
                 .runAround(before = { param ->
                     if (!enabled) return@runAround
                     val icon = param.thisObject.getFieldSilently("mIcon") as? View ?: return@runAround
-                    if (!icon.isMultiSpan()) return@runAround
+                    if (!icon.isMultiSpan() && !icon.isResizeAnimating()) return@runAround
                     val canvas = param.args.getOrNull(0) as? Canvas ?: return@runAround
                     val background = icon.getFieldSilently("mBackground") ?: return@runAround
                     val scale = background.getFieldSilently("mScale") as? Float ?: 1f
                     val bounds = icon.drawnBounds() ?: return@runAround
+                    val scaled = icon.scaledBackgroundBounds() ?: bounds
+                    val corner = icon.drawnCorner(scaled)
                     param.setObjectExtra(DRAW_SAVE, canvas.save())
+                    canvas.clipPath(Path().apply { addRoundRect(scaled, corner, corner, Path.Direction.CW) })
                     canvas.scale(scale, scale, bounds.centerX(), bounds.centerY())
                 }, after = { param ->
                     val save = param.getObjectExtra(DRAW_SAVE) as? Int ?: return@runAround
@@ -624,6 +631,7 @@ class FolderResize(context: Context) : ModPack(context) {
         private const val TOUCH_OFFSET = "pleFolderResizeTouchOffset"
         private const val PRESSED_ITEM = "pleFolderResizePressed"
         private const val LAST_SPANS = "pleFolderResizeLastSpans"
+        private const val DRAWN_SPANS = "pleFolderResizeDrawnSpans"
         private const val LAST_RECT = "pleFolderResizeLastRect"
         private const val LAST_CORNER = "pleFolderResizeLastCorner"
         private const val LAST_BASE = "pleFolderResizeLastBase"
@@ -723,7 +731,14 @@ class FolderResize(context: Context) : ModPack(context) {
 
         fun View.drawnBounds(): RectF? {
             val target = targetBounds() ?: return null
-            val animation = getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation ?: return target
+            val animation = getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation
+            if (animation == null) {
+                val drawnSpans = getExtraFieldSilently(DRAWN_SPANS) as? Point
+                if (drawnSpans != null && drawnSpans != spans()) {
+                    return (getExtraFieldSilently(LAST_RECT) as? RectF)?.let { RectF(it) } ?: target
+                }
+                return target
+            }
             val from = animation.from
             val fraction = animation.fraction
             return RectF(
@@ -760,7 +775,15 @@ class FolderResize(context: Context) : ModPack(context) {
 
         fun View.drawnCorner(rect: RectF): Float {
             val target = backgroundCorner(rect)
-            val animation = getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation ?: return target
+            val animation = getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation
+            if (animation == null) {
+                val drawnSpans = getExtraFieldSilently(DRAWN_SPANS) as? Point
+                if (drawnSpans != null && drawnSpans != spans()) {
+                    val lastCorner = getExtraFieldSilently(LAST_CORNER) as? Float
+                    if (lastCorner != null) return min(lastCorner, min(rect.width(), rect.height()) / 2f)
+                }
+                return target
+            }
             return min(lerp(animation.fromCorner, target, animation.fraction), min(rect.width(), rect.height()) / 2f)
         }
 
@@ -781,8 +804,12 @@ class FolderResize(context: Context) : ModPack(context) {
         }
 
         private fun View.rememberDrawnState() {
+            val currentSpans = spans() ?: return
+            val drawnSpans = getExtraFieldSilently(DRAWN_SPANS) as? Point
+            if (drawnSpans != null && drawnSpans != currentSpans) return
             val bounds = drawnBounds() ?: return
             val background = getFieldSilently("mBackground")
+            setExtraField(DRAWN_SPANS, currentSpans)
             setExtraField(LAST_RECT, bounds)
             setExtraField(LAST_CORNER, drawnCorner(bounds))
             setExtraField(
@@ -797,6 +824,7 @@ class FolderResize(context: Context) : ModPack(context) {
         private fun animateResize(icon: View, list: ArrayList<Any?>, old: List<Pair<Any, FloatArray>>) {
             (icon.getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation)?.animator?.cancel()
             icon.removeExtraField(RESIZE_ANIMATION)
+            icon.setExtraField(DRAWN_SPANS, icon.spans())
             val from = icon.getExtraFieldSilently(LAST_RECT) as? RectF ?: return
             val fromCorner = icon.getExtraFieldSilently(LAST_CORNER) as? Float ?: return
             val lastBase = icon.getExtraFieldSilently(LAST_BASE) as? PointF ?: return
