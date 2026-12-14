@@ -132,8 +132,12 @@ class FolderResizeFrame private constructor(
             val curSpanY = params.getFieldSilently("cellVSpan") as? Int ?: startSpanY
             val edgeRight = startRight + (curSpanX - startSpanX) * stepWidth
             val edgeBottom = startBottom + (curSpanY - startSpanY) * stepHeight
-            right = (startRight + dragX).coerceIn(edgeRight - stepWidth, edgeRight + stepWidth)
-            bottom = (startBottom + dragY).coerceIn(edgeBottom - stepHeight, edgeBottom + stepHeight)
+            val minRight = edgeRight - if (curSpanX <= 1) stepWidth * 0.25f else stepWidth
+            val maxRight = edgeRight + if (curSpanX >= MAX_SPAN) stepWidth * 0.25f else stepWidth
+            val minBottom = edgeBottom - if (curSpanY <= 1) stepHeight * 0.25f else stepHeight
+            val maxBottom = edgeBottom + if (curSpanY >= MAX_SPAN) stepHeight * 0.25f else stepHeight
+            right = (startRight + dragX).coerceIn(minRight, maxRight)
+            bottom = (startBottom + dragY).coerceIn(minBottom, maxBottom)
         } else if (snapFraction > 0f) {
             right += (releaseRight - right) * snapFraction
             bottom += (releaseBottom - bottom) * snapFraction

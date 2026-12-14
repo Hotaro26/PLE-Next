@@ -393,8 +393,9 @@ class FolderFrost(private val host: View) {
         get() = backdropRadius ?: maxRadius
 
     fun backdropColors(): List<Int> = listOfNotNull(
-        scrimColor()?.takeIf { !home },
-        backdropTint.takeIf { Color.alpha(it) != 0 }
+        scrimColor()?.takeIf { !home && folderTint == 0 },
+        backdropTint.takeIf { Color.alpha(it) != 0 },
+        folderTint.takeIf { Color.alpha(it) != 0 }
     )
 
     private fun scrimColor(): Int? {

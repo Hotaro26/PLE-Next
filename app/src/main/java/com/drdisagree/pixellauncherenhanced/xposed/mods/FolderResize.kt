@@ -265,7 +265,7 @@ class FolderResize(context: Context) : ModPack(context) {
             .suppressError()
             .runAfter { param ->
                 val animation = folderAnimation ?: return@runAfter
-                if (param.args.getOrNull(0) != 0) return@runAfter
+                if (param.args.getOrNull(0) != animation.page) return@runAfter
                 param.result = ArrayList(animation.previewViews)
             }
 
@@ -482,6 +482,7 @@ class FolderResize(context: Context) : ModPack(context) {
     private class FolderAnimation(
         val folder: View,
         val icon: View,
+        val page: Int,
         val background: Any,
         val originalBase: Point,
         val bounds: RectF,
@@ -565,10 +566,15 @@ class FolderResize(context: Context) : ModPack(context) {
                 if (!icon.isMultiSpan()) return null
                 val content = folder.getFieldSilently("mContent")
                 val page = content.callMethodSilently(if (opening) "getCurrentPage" else "getDestinationPage") as? Int ?: 0
-                if (page != 0) return null
                 @Suppress("UNCHECKED_CAST")
-                val views = folder.callMethodSilently("getIconsInReadingOrder") as? List<View> ?: return null
-                val snapshot = icon.snapshot() ?: return null
+                val views = (if (page == 0) {
+                    folder.callMethodSilently("getIconsInReadingOrder")
+                } else {
+                    folder.callMethodSilently("getItemsOnPage", page)
+                        ?: folder.callMethodSilently("getIconsInReadingOrder")
+                }) as? List<View> ?: return null
+                val pageItems = if (page == 0) null else views.mapNotNull { it.tag }
+                val snapshot = icon.snapshot(pageItems) ?: return null
                 val placements = snapshot.placements.mapNotNull { placement ->
                     views.firstOrNull { it.tag === placement.item }?.let { it to placement.bounds }
                 }
@@ -602,6 +608,7 @@ class FolderResize(context: Context) : ModPack(context) {
                 return FolderAnimation(
                     folder,
                     icon,
+                    page,
                     background,
                     Point(baseX, baseY),
                     bounds,
@@ -765,9 +772,21 @@ class FolderResize(context: Context) : ModPack(context) {
 
         private fun View.shapeCorner(): Float {
             val background = getFieldSilently("mBackground")
-            val radius = (background.getFieldSilently("previewSize") as? Int ?: 0) / 2f
+            val previewSize = (background.getFieldSilently("previewSize") as? Int ?: 0).toFloat()
+            val radius = previewSize / 2f
             val scale = background.getFieldSilently("mScale") as? Float ?: 1f
-            val shape = FolderShape.themeShape(context) ?: return radius * scale
+            val spans = spans()
+            val shape = FolderShape.themeShape(context)
+            if (spans != null && spans.x > 1 && spans.y > 1) {
+                val boxy = previewSize * 0.44f * scale
+                val ratio = shape?.getFieldSilently("radiusRatio") as? Float
+                return if (ratio != null && !shape.javaClass.simpleName.endsWith("Circle")) {
+                    max(boxy, radius * ratio * scale)
+                } else {
+                    boxy
+                }
+            }
+            if (shape == null) return radius * scale
             return FolderShape.corner(shape, radius) * scale
         }
 
@@ -833,14 +852,14 @@ class FolderResize(context: Context) : ModPack(context) {
             val baseY = (background.getFieldSilently("basePreviewOffsetY") as? Int ?: return).toFloat()
             val intrinsic = icon.getFieldSilently("mPreviewItemManager")
                 .getFieldSilently("mIntrinsicIconSize") as? Float ?: return
-            val params = list.filterNotNull()
+            val params = list.filterNotNull().toMutableList()
             val targets = params.map {
                 floatArrayOf(
                     it.getFieldSilently("transX") as? Float ?: 0f,
                     it.getFieldSilently("transY") as? Float ?: 0f,
                     it.getFieldSilently("scale") as? Float ?: 0f
                 )
-            }
+            }.toMutableList()
             val starts = params.mapIndexed { index, it ->
                 val item = it.getFieldSilently("item")
                 val previous = old.firstOrNull { entry -> entry.first === item }?.second
@@ -850,6 +869,30 @@ class FolderResize(context: Context) : ModPack(context) {
                     val target = targets[index]
                     val half = target[2] * intrinsic / 2f
                     floatArrayOf(target[0] + half, target[1] + half, 0f)
+                }
+            }.toMutableList()
+
+            val exiting = ArrayList<Any>()
+            val manager = icon.getFieldSilently("mPreviewItemManager")
+            val constructor = runCatching {
+                paramsClass?.getDeclaredConstructor(Float::class.java, Float::class.java, Float::class.java)
+                    ?.apply { isAccessible = true }
+            }.getOrNull()
+            if (manager != null && constructor != null) {
+                val endCenterX = targets.lastOrNull()?.let { it[0] + it[2] * intrinsic / 2f } ?: 0f
+                val endCenterY = targets.lastOrNull()?.let { it[1] + it[2] * intrinsic / 2f } ?: 0f
+                old.forEach { (item, previous) ->
+                    if (params.any { it.getFieldSilently("item") === item }) return@forEach
+                    val sx = previous[0] + lastBase.x - baseX
+                    val sy = previous[1] + lastBase.y - baseY
+                    val exitParam = constructor.newInstance(sx, sy, previous[2])
+                    manager.callMethodSilently("setDrawable", exitParam, item)
+                    exitParam.setFieldSilently("item", item)
+                    list.add(0, exitParam)
+                    params.add(0, exitParam)
+                    starts.add(0, floatArrayOf(sx, sy, previous[2]))
+                    targets.add(0, floatArrayOf(endCenterX, endCenterY, 0f))
+                    exiting += exitParam
                 }
             }
 
@@ -878,6 +921,10 @@ class FolderResize(context: Context) : ModPack(context) {
                         if (icon.getExtraFieldSilently(RESIZE_ANIMATION) !== animation) return
                         icon.removeExtraField(RESIZE_ANIMATION)
                         apply(1f)
+                        if (exiting.isNotEmpty()) {
+                            list.removeAll(exiting.toSet())
+                            icon.invalidate()
+                        }
                     }
                 })
                 start()
@@ -886,11 +933,11 @@ class FolderResize(context: Context) : ModPack(context) {
 
         private fun lerp(start: Float, end: Float, fraction: Float): Float = start + (end - start) * fraction
 
-        fun View.snapshot(): Snapshot? {
+        fun View.snapshot(customItems: List<Any>? = null): Snapshot? {
             val spans = spans() ?: return null
             val bounds = backgroundBounds(spans) ?: return null
             @Suppress("UNCHECKED_CAST")
-            val items = (tag.getFieldSilently("contents") as? List<Any>)?.toList() ?: return null
+            val items = customItems ?: (tag.getFieldSilently("contents") as? List<Any>)?.toList() ?: return null
             val density = resources.displayMetrics.density
             val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
             val slots = ArrayList<RectF>()
