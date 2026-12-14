@@ -100,6 +100,10 @@ class FolderResize(context: Context) : ModPack(context) {
                         param.result = null
                         return@runAround
                     }
+                    if (last == spans && icon.isResizeAnimating()) {
+                        param.result = null
+                        return@runAround
+                    }
                     if (icon.isMultiSpan() && buildParams(param.thisObject, icon, list)) param.result = null
                 }, after = { param ->
                     val icon = param.thisObject.getFieldSilently("mIcon") as? View ?: return@runAround
@@ -955,8 +959,9 @@ class FolderResize(context: Context) : ModPack(context) {
         }
 
         private fun animateResize(icon: View, list: ArrayList<Any?>, old: List<Pair<Any, FloatArray>>) {
-            (icon.getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation)?.animator?.cancel()
+            val previousAnimation = icon.getExtraFieldSilently(RESIZE_ANIMATION) as? ResizeAnimation
             icon.removeExtraField(RESIZE_ANIMATION)
+            previousAnimation?.animator?.cancel()
             icon.setExtraField(DRAWN_SPANS, icon.spans())
             val from = icon.getExtraFieldSilently(LAST_RECT) as? RectF ?: return
             val fromCorner = icon.getExtraFieldSilently(LAST_CORNER) as? Float ?: return
@@ -1032,13 +1037,13 @@ class FolderResize(context: Context) : ModPack(context) {
                 }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animator: Animator) {
-                        if (icon.getExtraFieldSilently(RESIZE_ANIMATION) !== animation) return
-                        icon.removeExtraField(RESIZE_ANIMATION)
-                        apply(1f)
                         if (exiting.isNotEmpty()) {
                             list.removeAll(exiting.toSet())
                             icon.invalidate()
                         }
+                        if (icon.getExtraFieldSilently(RESIZE_ANIMATION) !== animation) return
+                        icon.removeExtraField(RESIZE_ANIMATION)
+                        apply(1f)
                     }
                 })
                 start()

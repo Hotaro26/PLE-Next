@@ -363,7 +363,7 @@ class FolderResizeFrame private constructor(
             spanX,
             spanY
         )
-        icon.refreshPreview()
+        if (!committed) icon.refreshPreview()
     }
 
     private fun snapBack() {
