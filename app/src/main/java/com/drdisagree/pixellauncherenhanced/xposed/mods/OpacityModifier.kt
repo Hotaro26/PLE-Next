@@ -458,6 +458,8 @@ class OpacityModifier(context: Context) : ModPack(context) {
             .hookMethod("dispatchDraw")
             .suppressError()
             .runBefore { param ->
+                val background = param.thisObject.getFieldSilently("mBackground") as? GradientDrawable
+                if (folderGlass()) background?.alpha = 0
                 val frost = param.thisObject.getExtraFieldSilently(FOLDER_FROST) as? FolderFrost
                     ?: return@runBefore
                 if (frost.progress <= 0f) return@runBefore
@@ -475,9 +477,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 val animating = (param.thisObject.getFieldSilently("mCurrentAnimator") as? Animator)
                     ?.isRunning == true
                 if (animating && (clip == null || clip.isEmpty)) return@runBefore
-                val background = param.thisObject.getFieldSilently("mBackground") as? GradientDrawable
-                    ?: return@runBefore
-                if (folderGlass()) background.alpha = 0
+                if (background == null) return@runBefore
 
                 frost.draw(canvas, clip, background.bounds, background.cornerRadius)
                 outlinedFolderBackground = background

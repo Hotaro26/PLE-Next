@@ -83,10 +83,10 @@ class About : Fragment() {
             BuildConfig.VERSION_CODE
         )
         binding.btnNews.setOnClickListener { openUrl("https://t.me/DrDsProjects") }
-        binding.btnSupport.setOnClickListener { openUrl("https://t.me/DrDsProjectsChat") }
+        binding.btnSupport.setOnClickListener { openUrl("https://buymeacoffee.com/oi.hotaro") }
         binding.btnGithub.setOnClickListener { openUrl("https://github.com/Hotaro26/PLE-Next") }
         binding.developer.setOnClickListener { openUrl("https://github.com/Hotaro26") }
-        binding.buymeacoffee.setOnClickListener { openUrl("https://buymeacoffee.com/drdisagree") }
+        binding.buymeacoffee.setOnClickListener { openUrl("https://buymeacoffee.com/oi.hotaro") }
         binding.updatesCard.setOnClickListener { (activity as? MainActivity)?.openScreen(Updates::class.java) }
         binding.updatesEmblem.apply {
             val content = MaterialColors.getColor(this, MaterialR.attr.colorOnPrimaryContainer)
