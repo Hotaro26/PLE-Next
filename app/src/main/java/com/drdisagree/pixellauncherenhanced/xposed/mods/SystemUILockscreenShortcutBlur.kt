@@ -16,6 +16,7 @@ import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_GLASS_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_SIZE
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
@@ -55,7 +56,11 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             liquid = background == PanelBackground.LIQUID
             sizeScale = (getSliderInt(LOCKSCREEN_SHORTCUT_SIZE, 100) / 100f).coerceIn(0.5f, 1.5f)
             blurDp = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_RADIUS, DEFAULT_BLUR)
-            tintPercent = getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_TINT, DEFAULT_TINT)
+            tintPercent = if (liquid) {
+                getSliderInt(LOCKSCREEN_SHORTCUT_GLASS_TINT, 20)
+            } else {
+                getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_TINT, DEFAULT_TINT)
+            }
             style = GlassTarget.LOCKSCREEN_SHORTCUT.readStyle(this::getSliderInt, this::getInt)
             batterySaver = BatterySaverHelper.readConfig(this)
         }

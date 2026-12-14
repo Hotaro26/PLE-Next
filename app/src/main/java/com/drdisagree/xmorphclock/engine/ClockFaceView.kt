@@ -2192,6 +2192,7 @@ class ClockFaceView(
 
     private fun outlineOf(layer: FaceLayer, awake: Float): Float {
         val awakeOutline = if (layer.outline) 1f else 0f
+        if (!ambient && aodProgress <= 0.05f) return awakeOutline
         val sleepOutline = if (layer.sleepStyle.outline) 1f else awakeOutline
         return lerp(sleepOutline, awakeOutline, awake)
     }

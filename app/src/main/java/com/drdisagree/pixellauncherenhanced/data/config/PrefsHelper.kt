@@ -44,9 +44,11 @@ import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_INTENSITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_GLASS_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_GLASS_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_SIZE
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.OPTIONS_POPUP_BLUR_RADIUS
@@ -216,12 +218,18 @@ object PrefsHelper {
             OPTIONS_POPUP_BLUR_RADIUS,
             OPTIONS_POPUP_BLUR_TINT -> PanelBackground.supported(getString(OPTIONS_POPUP_BACKGROUND)) != PanelBackground.OFF
 
-            LOCKSCREEN_SHORTCUT_BLUR_RADIUS,
-            LOCKSCREEN_SHORTCUT_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND)) != PanelBackground.OFF
+            LOCKSCREEN_SHORTCUT_BLUR_RADIUS -> PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND)) != PanelBackground.OFF
+
+            LOCKSCREEN_SHORTCUT_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND)) == PanelBackground.FROSTED
+
+            LOCKSCREEN_SHORTCUT_GLASS_TINT -> PanelBackground.supported(getString(LOCKSCREEN_SHORTCUT_BACKGROUND)) == PanelBackground.LIQUID
 
             LOCKSCREEN_NOTIF_BLUR_RADIUS,
-            LOCKSCREEN_NOTIF_BLUR_INTENSITY,
-            LOCKSCREEN_NOTIF_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_NOTIF_BACKGROUND)) != PanelBackground.OFF
+            LOCKSCREEN_NOTIF_BLUR_INTENSITY -> PanelBackground.supported(getString(LOCKSCREEN_NOTIF_BACKGROUND)) != PanelBackground.OFF
+
+            LOCKSCREEN_NOTIF_BLUR_TINT -> PanelBackground.supported(getString(LOCKSCREEN_NOTIF_BACKGROUND)) == PanelBackground.FROSTED
+
+            LOCKSCREEN_NOTIF_GLASS_TINT -> PanelBackground.supported(getString(LOCKSCREEN_NOTIF_BACKGROUND)) == PanelBackground.LIQUID
 
             BATTERY_SAVER_CUSTOM_COLOR -> getString(BATTERY_SAVER_COLOR_SCHEME, "system") == "custom"
 

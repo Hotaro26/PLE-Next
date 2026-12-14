@@ -15,6 +15,7 @@ import androidx.core.graphics.ColorUtils
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BACKGROUND
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_INTENSITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_BLUR_TINT
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_NOTIF_GLASS_TINT
 import com.drdisagree.pixellauncherenhanced.data.common.PanelBackground
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
 import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
@@ -66,7 +67,11 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             enabled = background != PanelBackground.OFF
             liquid = background == PanelBackground.LIQUID
             blurIntensity = getSliderInt(LOCKSCREEN_NOTIF_BLUR_INTENSITY, DEFAULT_INTENSITY)
-            tintPercent = getSliderInt(LOCKSCREEN_NOTIF_BLUR_TINT, DEFAULT_TINT)
+            tintPercent = if (liquid) {
+                getSliderInt(LOCKSCREEN_NOTIF_GLASS_TINT, DEFAULT_TINT)
+            } else {
+                getSliderInt(LOCKSCREEN_NOTIF_BLUR_TINT, 35)
+            }
             style = GlassTarget.LOCKSCREEN_NOTIFICATION.readStyle(this::getSliderInt, this::getInt)
             batterySaver = BatterySaverHelper.readConfig(this)
         }

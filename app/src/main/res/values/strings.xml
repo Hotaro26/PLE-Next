@@ -857,8 +857,10 @@
     <string name="unlock_home_dock_ios_desc">Spring-rise the Dock and Search Pill from the bottom edge when unlocking</string>
     <string name="lockscreen_shortcut_size_title">Shortcut size</string>
     <string name="lockscreen_shortcut_blur_intensity_title">Shortcut blur intensity</string>
-    <string name="lockscreen_shortcut_blur_tint_title">Shortcut tint / dimness</string>
+    <string name="lockscreen_shortcut_blur_tint_title">Shortcut frosted tint / dimness</string>
+    <string name="lockscreen_shortcut_glass_tint_title">Shortcut glass tint / dimness</string>
     <string name="lockscreen_notif_blur_intensity_title">Notification blur intensity</string>
-    <string name="lockscreen_notif_blur_tint_title">Notification tint / dimness</string>
+    <string name="lockscreen_notif_blur_tint_title">Notification frosted tint / dimness</string>
+    <string name="lockscreen_notif_glass_tint_title">Notification glass tint / dimness</string>
 
 </resources>

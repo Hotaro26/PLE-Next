@@ -285,6 +285,17 @@
             app:tickInterval="5"
             app:valueFormat="%" />
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_lockscreenshortcutglasstint"
+            android:title="@string/lockscreen_shortcut_glass_tint_title"
+            app:defaultValue="20"
+            app:iconSpaceReserved="false"
+            app:maxVal="85"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="5"
+            app:valueFormat="%" />
+
         <com.drdisagree.pixellauncherenhanced.ui.preferences.ListPreference
             android:defaultValue="off"
             android:dialogTitle="@string/lockscreen_notif_blur_title"
@@ -321,6 +332,17 @@
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
             android:key="xposed_lockscreennotifblurtint"
             android:title="@string/lockscreen_notif_blur_tint_title"
+            app:defaultValue="35"
+            app:iconSpaceReserved="false"
+            app:maxVal="85"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="5"
+            app:valueFormat="%" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_lockscreennotifglasstint"
+            android:title="@string/lockscreen_notif_glass_tint_title"
             app:defaultValue="20"
             app:iconSpaceReserved="false"
             app:maxVal="85"
