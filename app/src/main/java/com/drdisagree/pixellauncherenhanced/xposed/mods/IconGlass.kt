@@ -517,6 +517,7 @@ class IconGlass(context: Context) : ModPack(context) {
                 val layer = canvas.saveLayer(rect, null)
                 drawGlass(canvas, glass, shape)
                 drawerIcon?.let { drawDrawerTint(canvas, it) }
+                drawFolderTint(canvas, shape, clip)
                 clip?.let { drawOutline(canvas, it) }
                 val mask = canvas.saveLayer(rect, maskPaint)
                 inner.draw(canvas)
@@ -525,6 +526,7 @@ class IconGlass(context: Context) : ModPack(context) {
             } else {
                 drawGlass(canvas, glass, shape)
                 drawerIcon?.let { drawDrawerTint(canvas, it) }
+                drawFolderTint(canvas, shape, clip)
             }
             val tintAlpha = tintOpacity.coerceIn(0, 100) * 255 / 100
             if (tintAlpha > 0) {
@@ -534,6 +536,24 @@ class IconGlass(context: Context) : ModPack(context) {
                 inner.alpha = previous
             }
             if (!maskByInner) clip?.let { drawOutline(canvas, it) }
+        }
+
+        private fun drawFolderTint(canvas: Canvas, shape: ShapeParts?, clip: Path?) {
+            val folder = host.folderIconSource() ?: return
+            val color = OpacityModifier.folderIconTint(folder, requireVisible = false) ?: return
+            val alpha = Color.alpha(color) * inner.alpha / 255
+            if (alpha == 0) return
+            scrimPaint.color = ColorUtils.setAlphaComponent(color, alpha)
+            if (shape != null) {
+                drawGlass(canvas, scrimPaint, shape)
+            } else if (clip != null && !clip.isEmpty) {
+                val save = canvas.save()
+                canvas.clipPath(clip)
+                canvas.drawPaint(scrimPaint)
+                canvas.restoreToCount(save)
+            } else {
+                canvas.drawRoundRect(rect, 0f, 0f, scrimPaint)
+            }
         }
 
         private fun drawOutline(canvas: Canvas, clip: Path) {
@@ -829,8 +849,11 @@ class IconGlass(context: Context) : ModPack(context) {
 
     private fun View.folderIconSource(): View? {
         if (isFolderIcon()) return this
-        if (!javaClass.name.endsWith(".ClipIconView")) return null
-        return ((parent as? View)?.getFieldSilently("mOriginalIcon") as? View)?.takeIf { it.isFolderIcon() }
+        if ((parent as? View)?.isFolderIcon() == true) return parent as View
+        val original = (getFieldSilently("mOriginalIcon")
+            ?: (parent as? View)?.getFieldSilently("mOriginalIcon")) as? View ?: return null
+        if (original.isFolderIcon()) return original
+        return (original.parent as? View)?.takeIf { it.isFolderIcon() }
     }
 
     private fun View.openFolder(): View? = ancestry()?.folder?.get()

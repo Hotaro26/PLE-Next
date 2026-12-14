@@ -392,6 +392,13 @@ class OpacityModifier(context: Context) : ModPack(context) {
             }
 
         findClass("com.android.launcher3.folder.PreviewBackground")
+            .hookMethod("drawShadow")
+            .suppressError()
+            .runBefore { param ->
+                if (folderGlass()) param.result = null
+            }
+
+        findClass("com.android.launcher3.folder.PreviewBackground")
             .hookMethod("drawBackground")
             .suppressError()
             .runAround(before = { param ->

@@ -279,7 +279,9 @@ class FolderFrost(private val host: View) {
         val dim = if (home || folderTint != 0) 0 else scrimColor() ?: 0
         if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             WallpaperGlass.drawLiquidShadow(
-                canvas, clip, host.resources.displayMetrics.density, progress, strength = style.shadow, cached = false
+                canvas, clip, host.resources.displayMetrics.density,
+                if (home) progress else 1f,
+                strength = style.shadow, cached = false
             )
         }
         canvas.save()
