@@ -215,6 +215,14 @@
             app:valueFormat="%" />
 
         <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
+            android:defaultValue="true"
+            android:dependency="xposed_unlockhomeanimation"
+            android:key="xposed_unlockhomedockios"
+            android:summary="@string/unlock_home_dock_ios_desc"
+            android:title="@string/unlock_home_dock_ios_title"
+            app:iconSpaceReserved="false" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SwitchPreference
             android:defaultValue="false"
             android:key="xposed_disableunlockripple"
             android:summary="@string/disable_unlock_ripple_desc"

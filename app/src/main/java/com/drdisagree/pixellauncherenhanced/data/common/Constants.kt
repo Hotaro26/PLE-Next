@@ -209,6 +209,7 @@ object Constants {
     const val UNLOCK_HOME_ANIMATION = "xposed_unlockhomeanimation"
     const val UNLOCK_HOME_ANIMATION_SPEED = "xposed_unlockhomeanimationspeed"
     const val UNLOCK_HOME_ANIMATION_INTENSITY = "xposed_unlockhomeanimationintensity"
+    const val UNLOCK_HOME_DOCK_IOS = "xposed_unlockhomedockios"
     const val DISABLE_UNLOCK_RIPPLE = "xposed_disableunlockripple"
     const val LOCKSCREEN_SHORTCUT_BACKGROUND = "xposed_lockscreenshortcutbackground"
     const val LOCKSCREEN_SHORTCUT_BLUR_RADIUS = "xposed_lockscreenshortcutblurradius"

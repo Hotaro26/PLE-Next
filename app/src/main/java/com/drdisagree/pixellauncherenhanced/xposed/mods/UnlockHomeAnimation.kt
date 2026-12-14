@@ -15,6 +15,8 @@ import android.view.animation.PathInterpolator
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_INTENSITY
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_ANIMATION_SPEED
+import com.drdisagree.pixellauncherenhanced.data.common.Constants.UNLOCK_HOME_DOCK_IOS
+import com.drdisagree.pixellauncherenhanced.xposed.reflection.getExtraFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModPack
 import com.drdisagree.pixellauncherenhanced.xposed.hook.findClass
@@ -31,6 +33,7 @@ import kotlin.math.hypot
 class UnlockHomeAnimation(context: Context) : ModPack(context) {
 
     private var enabled = false
+    private var iosDockAnim = true
     private var speedMultiplier = 1f
     private var intensityMultiplier = 1f
     private var pendingUnlock = false
@@ -48,6 +51,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val restorePreparedRunnable = Runnable { restorePreparedTargets() }
     private val interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private val iosSpringInterpolator = PathInterpolator(0.18f, 1.14f, 0.32f, 1f)
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -72,6 +76,7 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
     override fun updatePrefs(vararg key: String) {
         Xprefs.apply {
             enabled = getBoolean(UNLOCK_HOME_ANIMATION, false)
+            iosDockAnim = getBoolean(UNLOCK_HOME_DOCK_IOS, true)
             speedMultiplier = (getSliderInt(UNLOCK_HOME_ANIMATION_SPEED, 100) / 100f).coerceIn(0.5f, 2.0f)
             intensityMultiplier = (getSliderInt(UNLOCK_HOME_ANIMATION_INTENSITY, 100) / 100f).coerceIn(0.2f, 2.0f)
         }
@@ -298,15 +303,33 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
             }
         }
 
-        val hotseatContainer = (hotseat?.getFieldSilently("mShortcutsAndWidgets") as? ViewGroup)
-            ?: (hotseat as? ViewGroup)
-        if (hotseatContainer != null) {
-            val dockStartY = mContext.toPx(40) * intensity
-            val dockDelay = (40f / speed).toLong()
-            for (i in 0 until hotseatContainer.childCount) {
-                val child = hotseatContainer.getChildAt(i) ?: continue
-                if (child.visibility != View.VISIBLE) continue
-                targets.add(AnimTarget(child, 0f, dockStartY, dockStartScale, dockDelay))
+        if (iosDockAnim) {
+            val searchPill = launcher.getExtraFieldSilently(SEARCH_PILL_EXTRA) as? View
+            if (searchPill != null && searchPill.visibility == View.VISIBLE) {
+                val pillStartY = mContext.toPx(52) * intensity
+                val pillStartScale = (1f - 0.08f * intensity).coerceIn(0.82f, 0.98f)
+                val pillDelay = (25f / speed).toLong()
+                targets.add(AnimTarget(searchPill, 0f, pillStartY, pillStartScale, pillDelay, iosSpring = true))
+            }
+
+            val hotseatView = hotseat as? View
+            if (hotseatView != null && hotseatView.visibility == View.VISIBLE) {
+                val dockStartY = mContext.toPx(84) * intensity
+                val dockStartScale = (1f - 0.06f * intensity).coerceIn(0.84f, 0.98f)
+                val dockDelay = (55f / speed).toLong()
+                targets.add(AnimTarget(hotseatView, 0f, dockStartY, dockStartScale, dockDelay, iosSpring = true))
+            }
+        } else {
+            val hotseatContainer = (hotseat?.getFieldSilently("mShortcutsAndWidgets") as? ViewGroup)
+                ?: (hotseat as? ViewGroup)
+            if (hotseatContainer != null) {
+                val dockStartY = mContext.toPx(40) * intensity
+                val dockDelay = (40f / speed).toLong()
+                for (i in 0 until hotseatContainer.childCount) {
+                    val child = hotseatContainer.getChildAt(i) ?: continue
+                    if (child.visibility != View.VISIBLE) continue
+                    targets.add(AnimTarget(child, 0f, dockStartY, dockStartScale, dockDelay))
+                }
             }
         }
 
@@ -343,9 +366,9 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
                 .scaleX(1f)
                 .scaleY(1f)
                 .alpha(1f)
-                .setDuration(durationMs)
+                .setDuration(if (target.iosSpring) (durationMs * 1.1f).toLong() else durationMs)
                 .setStartDelay(target.delayMs)
-                .setInterpolator(interpolator)
+                .setInterpolator(if (target.iosSpring) iosSpringInterpolator else interpolator)
 
             if (index == targets.lastIndex) {
                 anim.withEndAction { BlurPanel.refreshAllSoon() }
@@ -359,10 +382,12 @@ class UnlockHomeAnimation(context: Context) : ModPack(context) {
         val startX: Float,
         val startY: Float,
         val startScale: Float,
-        val delayMs: Long
+        val delayMs: Long,
+        val iosSpring: Boolean = false
     )
 
     companion object {
+        private const val SEARCH_PILL_EXTRA = "pleSearchPill"
         private const val ANIM_DURATION_MS = 420L
         private const val MAX_STAGGER_MS = 90f
         private const val UNLOCK_WINDOW_MS = 900L

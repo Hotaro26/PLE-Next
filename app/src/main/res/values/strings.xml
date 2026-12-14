@@ -853,5 +853,7 @@
     <string name="battery_saver_drawer_search_title">App drawer search bar</string>
     <string name="smart_drawer_box_size_title">Box size</string>
     <string name="smart_drawer_box_icon_size_title">Box icon size</string>
+    <string name="unlock_home_dock_ios_title">Animate Dock &amp; Search Pill (iOS)</string>
+    <string name="unlock_home_dock_ios_desc">Spring-rise the Dock and Search Pill from the bottom edge when unlocking</string>
 
 </resources>
