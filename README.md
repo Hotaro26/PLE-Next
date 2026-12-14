@@ -1,36 +1,39 @@
-![HEAD](https://socialify.git.ci/Mahmud0808/PixelLauncherEnhanced/image?description=1&font=Jost&forks=1&issues=1&logo=https%3A%2F%2Fi.postimg.cc%2FL4c2ZS1x%2FPLEnhanced.png&name=1&owner=1&pattern=Transparent&pulls=1&stargazers=1&theme=Auto)
+![HEAD](https://socialify.git.ci/Hotaro26/PLE-Next/image?description=1&font=Jost&forks=1&issues=1&logo=https%3A%2F%2Fi.postimg.cc%2FL4c2ZS1x%2FPLEnhanced.png&name=1&owner=1&pattern=Transparent&pulls=1&stargazers=1&theme=Auto)
 
 <p align="center">
-<b>PLE-Next</b> is an active feature fork of <a href="https://github.com/Mahmud0808/PixelLauncherEnhanced">Pixel Launcher Enhanced</a>, an Xposed module designed to unlock a variety of exciting features for Pixel Launcher and Launcher3.
+<b>PLE-Next</b> is an active feature fork of <a href="https://github.com/Mahmud0808/PixelLauncherEnhanced">Pixel Launcher Enhanced</a>, combining deep Pixel Launcher &amp; Launcher3 customization, a unified <b>Soft Blur / Liquid Glass</b> engine, <b>Smart App Grouping</b>, and full <b>XMorphClock</b> lockscreen &amp; widget integration in one Xposed module.
 </p>
 
 ## 🚀 Why PLE-Next?
 
-PLE-Next builds on top of Pixel Launcher Enhanced with a focus on **Smart App Grouping (Smart Drawer)** inspired by AxionOS Launcher3, rapid UI/UX polish, and experimental launcher enhancements that aren't available upstream yet:
+PLE-Next expands on upstream Pixel Launcher Enhanced with cohesive glass/blur rendering, lockscreen clock &amp; shortcut widgets, and smart drawer organization:
 
-- **Smarter App Drawer Organization:** Replace or augment flat scrolling lists with categorized, auto-sized app group cards (Games, Social, Media, Productivity, News, Other, and custom groups).
-- **Deep Customization & Control:** Drag-and-drop group ordering, custom group icons/names, per-group app reordering, pinned apps row, and multi-profile app support.
-- **Native Visual Cohesion:** Window blur (`BlurPanels`) support on Smart Drawer cards, themed icons, and home screen icon style/shape matching (including frosted/glass icons).
-- **Safe Portability:** Built-in JSON backup & restore for Smart Drawer groups, order, and preferences.
+- **XMorphClock Integration (Built-In):** Design and customize lockscreen clocks and widgets directly from PLE-Next's Home screen — including Analog/Digital/Word clocks, Calendar Events, Weather, Lyrics, Bluetooth/Battery rings, and **App Icon Shortcut** widgets (with optional password/unlock bypass and Solid, Soft Blur, or Glass styles).
+- **Unified WallpaperGlass Engine:** Consistent **Soft Blur** and **Liquid Glass** rendering across Home icons (excluded cleanly from Recents), Dock, Search Bar, Folders, Widgets, Lockscreen Notifications, Lockscreen Shortcuts, and XMorphClock cards — backed by `LruCache` backdrop caching and automatic wallpaper-change tracking.
+- **Smart Drawer (Smart App Grouping):** Categorized, auto-sized app group cards (Games, Social, Media, Productivity, News, Other, and custom bags) with drag-and-drop ordering, custom icons/names, pinned apps row, system/hidden apps toggle, and auto-return when deleting custom bags.
+- **Safe Portability:** Built-in JSON backup &amp; restore for Smart Drawer groups, order, layouts, and preferences, plus built-in GitHub update checking.
 
 <br>
 <p align="center">
   <a href="https://github.com/Hotaro26/PLE-Next/releases"><img src="https://img.shields.io/github/downloads/Hotaro26/PLE-Next/total?color=%233DDC84&logo=android&logoColor=%23fff&style=for-the-badge" alt="Downloads"></a>
   <a href="https://github.com/Hotaro26/PLE-Next"><img alt="Repo Size" src="https://img.shields.io/github/repo-size/Hotaro26/PLE-Next?style=for-the-badge"></a>
-  <a href="https://t.me/DrDsProjects"><img src="https://img.shields.io/badge/Upstream%20Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
+  <a href="https://github.com/Hotaro26/PLE-Next/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/Hotaro26/PLE-Next?color=%236750A4&style=for-the-badge" alt="Latest Release"></a>
 </p>
 
-# ✨ New Features in PLE-Next
+# ✨ Highlights in PLE-Next
 
+- **XMorphClock Lockscreen &amp; Widget Studio**
+  - Integrated directly into PLE-Next's Home tab via a dedicated XMorphClock card and shared Xposed service.
+  - **App Icon Widgets:** Place custom app shortcuts on your lockscreen clock face, choose whether tapping requires device unlock or opens directly, and style them with **Solid** (auto-contrast), **Soft Blur**, or **Liquid Glass** using the unified `WallpaperGlass` engine.
+  - **Smart Calendar &amp; Live Data:** Chronological upcoming calendar event detection, weather, battery/Bluetooth levels, and music lyrics.
+- **Unified Lockscreen &amp; Launcher Glass Engine**
+  - Lockscreen notifications and quick shortcuts share the exact same `WallpaperGlass` Soft Blur &amp; Liquid Glass engine as Home icons and Dock (without extra thin borders).
+  - Optimized `LruCache` backdrop caching and wallpaper-ID guards prevent stale blur re-application after screen-off intervals.
+  - Recents thumbnails retain default/themed colored app icons cleanly when Home icons use Glass/Blur.
 - **Smart Drawer (Smart App Grouping)**
-  - Categorized app group cards with auto-fitted icon sizing (no edge cropping), smooth expand/collapse animations, swipe-down to close, and back-gesture navigation without flicker.
-  - **Window Blur Support:** Smart Drawer cards adapt to Android's "Allow window blurs" setting with translucent frosted panels.
-  - **Pinned Apps Row:** Optional pinned apps row at the top of the drawer.
-  - **Smart Drawer Manager:** Create, rename, drag-and-drop reorder, reset, and customize icons for app groups (matching the Drawer Folders UI).
-  - **Group App Editor:** Searchable app list (with scrolling search bar), strict group membership, multi-profile `LauncherApps` support, and **Reorder Mode** to sort enabled apps in any custom order.
-  - **Auto-Categorize New Installs:** Newly installed apps are automatically assigned to their matching Smart Drawer group while respecting excluded/unchecked apps.
-  - **Icon Styling Toggles:** Independent toggles for **Themed apps** and **Follow homescreen icons** (with launcher restart prompt).
-  - **Smart Drawer Backup & Restore:** Export and import Smart Drawer configuration as JSON directly in Smart Drawer Settings, plus inclusion in App Drawer Layout backup & restore.
+  - Categorized app group cards with customizable **Box size** and **Box icon size** sliders, smooth expand/collapse animations, swipe-down to close, and back-gesture navigation without flicker.
+  - **Pinned Apps Row &amp; Smart Drawer Manager:** Create, rename, drag-and-drop reorder, reset auto-groups, toggle system/hidden apps, and return apps from deleted bags back to their auto-categories.
+  - **Smart Drawer Backup &amp; Restore:** Export and import Smart Drawer configuration as JSON directly in Smart Drawer Settings.
 
 # 🌟 Feature List
 
@@ -228,23 +231,25 @@ PLE-Next builds on top of Pixel Launcher Enhanced with a focus on **Smart App Gr
 
 # 🔧 Installation
 
-1. Download and install [PLE-Next APK](https://github.com/Hotaro26/PLE-Next/releases).
+1. Download and install the latest [PLE-Next APK](https://github.com/Hotaro26/PLE-Next/releases).
 
-2. Grant root access for Pixel Launcher Enhanced app.
+2. Grant root access for the PLE-Next app.
 
-3. Enable the module from Xposed manager application.
+3. Enable **PLE-Next** in your Xposed manager (LSPosed / Vector) and scope **Pixel Launcher** (or **Launcher3**) and **System UI** (required for XMorphClock, Lockscreen Notifications, and Lockscreen Shortcut blur).
 
-4. Force close your launcher.
+4. Restart System UI / force close your launcher.
 
-5. Enjoy your new launcher features! 🎉
+5. Enjoy your new launcher &amp; lockscreen features! 🎉
 
 # 📝 Notes
 
-This module is only compatible with devices using the following launcher packages:
+This module is compatible with devices using:
 
 - Pixel Launcher `(com.google.android.apps.nexuslauncher)`
 
 - Launcher3 Launcher `(com.android.launcher3)`
+
+- System UI `(com.android.systemui)` — for XMorphClock, Lockscreen Notifications, and Lockscreen Shortcuts blur/glass
 
 Root access is a requirement for the following features:
 
