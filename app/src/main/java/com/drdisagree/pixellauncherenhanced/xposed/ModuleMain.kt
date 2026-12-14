@@ -12,11 +12,13 @@ class ModuleMain : XposedModule() {
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
         ModuleRuntime.attach(this, param.processName)
+        com.drdisagree.xmorphclock.xposed.XMorphHookEntry.onModuleLoaded(param)
     }
 
     override fun onPackageReady(param: PackageReadyParam) {
         if (!param.isFirstPackage) return
         ModLoader.load(param.packageName, param.classLoader)
+        com.drdisagree.xmorphclock.xposed.XMorphHookEntry.onPackageReady(this, param)
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {

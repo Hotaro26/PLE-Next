@@ -43,5 +43,6 @@ class PLEnhanced : Application() {
         DynamicColors.applyToActivitiesIfAvailable(this)
         UpdateManager.schedule(this)
         UpdateManager.cleanup(this)
+        com.drdisagree.xmorphclock.XMorphApp.init(this)
     }
 }

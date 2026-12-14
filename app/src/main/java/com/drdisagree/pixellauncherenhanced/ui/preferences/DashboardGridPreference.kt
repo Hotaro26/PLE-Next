@@ -57,6 +57,7 @@ class DashboardGridPreference(context: Context, attrs: AttributeSet?) : Preferen
     private val icons = DashboardTile("icons", ScreenStyles.ICONS, R.string.dashboard_icons_desc, IconsMods::class.java)
     private val gestures = DashboardTile("gestures", ScreenStyles.GESTURES, R.string.dashboard_gestures_short, GesturesMods::class.java)
     private val recents = DashboardTile("recents", ScreenStyles.RECENTS, R.string.dashboard_recents_short, RecentsMods::class.java)
+    private val clock = DashboardTile("clock", ScreenStyles.CLOCK, R.string.dashboard_clock_short, About::class.java)
     private val batterySaver = DashboardTile("battery_saver", ScreenStyles.BATTERY_SAVER, R.string.dashboard_battery_saver_short, BatterySaverMods::class.java)
 
     private val utilities = listOf(
@@ -111,6 +112,13 @@ class DashboardGridPreference(context: Context, attrs: AttributeSet?) : Preferen
         fourth.addView(compactTile(grid, gestures, short), weighted(0, ViewGroup.LayoutParams.MATCH_PARENT))
         fourth.addView(compactTile(grid, recents, short), weighted(gap, ViewGroup.LayoutParams.MATCH_PARENT))
         grid.addView(fourth)
+
+        grid.addView(
+            compactTile(grid, clock, short, Tone.TERTIARY),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = gap
+            }
+        )
 
         grid.addView(
             compactTile(grid, batterySaver, short, Tone.SECONDARY),
@@ -331,7 +339,13 @@ class DashboardGridPreference(context: Context, attrs: AttributeSet?) : Preferen
         )
         card.attachPressFeedback(shape)
         card.setOnClickListener {
-            (card.context as? MainActivity)?.openFromDashboard(tile.fragment, card)
+            if (tile.key == "clock") {
+                card.context.startActivity(
+                    android.content.Intent(card.context, com.drdisagree.xmorphclock.ui.main.ClockActivity::class.java)
+                )
+            } else {
+                (card.context as? MainActivity)?.openFromDashboard(tile.fragment, card)
+            }
         }
     }
 

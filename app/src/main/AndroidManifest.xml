@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <permission
+        android:name="${applicationId}.permission.APP_WIDGETS"
+        android:protectionLevel="signature" />
+
+    <uses-permission android:name="${applicationId}.permission.APP_WIDGETS" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
@@ -10,6 +15,29 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+
+    <queries>
+        <intent>
+            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        </intent>
+        <intent>
+            <action android:name="android.service.wallpaper.WallpaperService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <package android:name="com.kieronquinn.app.smartspacer" />
+    </queries>
 
     <application
         android:enableOnBackInvokedCallback="true"
@@ -85,6 +113,94 @@
             android:directBootAware="true"
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
+
+        <activity
+            android:name="com.drdisagree.xmorphclock.ui.main.ClockActivity"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity"
+            android:screenOrientation="portrait"
+            android:exported="false"
+            android:theme="@style/Theme.PixelLauncherEnhanced"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity-alias
+            android:name="com.drdisagree.xmorphclock.HealthPermissionUsage"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity="com.drdisagree.xmorphclock.ui.main.ClockActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
+        <receiver
+            android:name="com.drdisagree.xmorphclock.data.source.HomeClockWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_home_clock">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_clock_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.drdisagree.xmorphclock.data.source.HookReportReceiver"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE">
+            <intent-filter>
+                <action android:name="com.drdisagree.pixellauncherenhanced.clock.action.HOOK_REPORT" />
+            </intent-filter>
+        </receiver>
+        <provider
+            android:name="com.drdisagree.xmorphclock.data.source.FrameProvider"
+            android:authorities="${applicationId}.clock.frame"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE" />
+        <provider
+            android:name="com.drdisagree.xmorphclock.data.source.RemotePrefsProvider"
+            android:authorities="${applicationId}.clock.prefs"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE" />
+        <receiver
+            android:name="com.drdisagree.xmorphclock.data.source.LockscreenFrameReceiver"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE">
+            <intent-filter>
+                <action android:name="com.drdisagree.pixellauncherenhanced.clock.action.LOCKSCREEN_FRAME" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.drdisagree.xmorphclock.data.source.WallpaperViewReceiver"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE">
+            <intent-filter>
+                <action android:name="com.drdisagree.pixellauncherenhanced.clock.action.REQUEST_WALLPAPER_VIEW" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.drdisagree.xmorphclock.data.source.steps.StepsReceiver"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE">
+            <intent-filter>
+                <action android:name="com.drdisagree.pixellauncherenhanced.clock.action.REQUEST_STEPS" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.drdisagree.xmorphclock.data.source.calendar.CalendarReceiver"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR_SERVICE">
+            <intent-filter>
+                <action android:name="com.drdisagree.pixellauncherenhanced.clock.action.REQUEST_CALENDAR" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.drdisagree.xmorphclock.data.source.LyricsNetworkBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

@@ -21,11 +21,13 @@ object ModuleServiceManager : XposedServiceHelper.OnServiceListener {
         this.service = service
         RemotePrefsSync.attach(service)
         ModuleReloader.reloadStaleTargets(service)
+        com.drdisagree.xmorphclock.data.source.XposedServiceSource.onServiceBind(service)
     }
 
     override fun onServiceDied(service: XposedService) {
         if (this.service !== service) return
         RemotePrefsSync.detach()
+        com.drdisagree.xmorphclock.data.source.XposedServiceSource.onServiceDied(service)
         this.service = null
     }
 }

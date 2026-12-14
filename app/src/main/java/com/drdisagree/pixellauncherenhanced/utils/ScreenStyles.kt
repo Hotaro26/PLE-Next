@@ -39,6 +39,10 @@ object ScreenStyles {
         R.string.fragment_recents_title, R.drawable.ic_recents,
         TilePalette.TERTIARY, MaterialShapes.GEM, MaterialShapes.PENTAGON
     )
+    val CLOCK = ScreenStyle(
+        R.string.dashboard_clock_title, R.drawable.ic_kind_clock,
+        TilePalette.TERTIARY, MaterialShapes.COOKIE_12, MaterialShapes.CLOVER_8
+    )
     val BACKUP = ScreenStyle(
         R.string.fragment_backup_title, R.drawable.ic_backup_restore,
         TilePalette.NEUTRAL, MaterialShapes.CLOVER_4, MaterialShapes.PUFFY
