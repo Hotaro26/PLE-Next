@@ -220,11 +220,6 @@ class HomeViewModel(
         if (isSmartspacerInstalled()) onAddElement(ElementKind.SMARTSPACE, name, "") else smartspacerMissingEvents.tryEmit(Unit)
     }
 
-    fun onAddAppIcon(name: String, packageName: String, requireUnlock: Boolean) {
-        val face = CustomFaces.element(name, ElementFactory.appIcon(packageName, requireUnlock)) ?: return
-        viewModelScope.launch { addCreated(createFace(FaceKind.WIDGET, face)) }
-    }
-
     fun onAddAppWidget(option: AppWidgetOption) {
         viewModelScope.launch {
             val pending = PendingAppWidget(AppWidgetRef.create(option.provider), option)

@@ -39,12 +39,6 @@ import androidx.core.graphics.withClip
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_RADIUS
-import com.drdisagree.pixellauncherenhanced.data.common.Constants.LOCKSCREEN_SHORTCUT_BLUR_TINT
-import com.drdisagree.pixellauncherenhanced.data.glass.GlassStyle
-import com.drdisagree.pixellauncherenhanced.data.glass.GlassTarget
-import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.WallpaperGlass
-import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.xmorphclock.domain.editor.FaceComposer
 import com.drdisagree.xmorphclock.domain.editor.ItemGroups
 import com.drdisagree.xmorphclock.domain.model.AppWidgetRef
@@ -304,7 +298,6 @@ class ClockFaceView(
     private val tiltCamera = Camera()
     private val tiltCorners = FloatArray(TILT_POINTS)
     private val inverseMatrix = Matrix()
-    private val mappedCardRect = RectF()
     private val shaderMatrix = Matrix()
     private val glassPath = Path()
     private val glassRun = Path()
@@ -1681,36 +1674,26 @@ class ClockFaceView(
                 }
 
                 FaceTextEffect.BLEND -> {
-                    val effectiveAlpha = (alpha * fill * backdropReveal).coerceIn(0f, 1f)
-                    if (drawCardWithWallpaperGlass(canvas, layer.radius.coerceIn(0f, 0.5f), color, effectiveAlpha, liquid = false)) {
-                        // Rendered via WallpaperGlass Soft Blur
-                    } else {
-                        val shader = backdropShader(false)
-                        if (shader != null) {
-                            glassFill.shader = shader
-                            glassFill.colorFilter = blendFilter
-                            glassFill.color = ColorUtils.setAlphaComponent(Color.WHITE, (baseAlpha * fill * backdropReveal).roundToInt())
-                            canvas.drawPath(cardPath, glassFill)
-                            glassFill.colorFilter = null
-                            glassFill.shader = null
-                        }
-                        val tint = tintOf(layer, FaceTextEffect.BLEND)
-                        if (shader == null) glassFill.color = cardFallback(color, tint, baseAlpha * fill) else inked(glassFill, color, (baseAlpha * fill * tint * backdropReveal).roundToInt())
+                    val shader = backdropShader(false)
+                    if (shader != null) {
+                        glassFill.shader = shader
+                        glassFill.colorFilter = blendFilter
+                        glassFill.color = ColorUtils.setAlphaComponent(Color.WHITE, (baseAlpha * fill * backdropReveal).roundToInt())
                         canvas.drawPath(cardPath, glassFill)
-                        uninked(glassFill)
+                        glassFill.colorFilter = null
+                        glassFill.shader = null
                     }
+                    val tint = tintOf(layer, FaceTextEffect.BLEND)
+                    if (shader == null) glassFill.color = cardFallback(color, tint, baseAlpha * fill) else inked(glassFill, color, (baseAlpha * fill * tint * backdropReveal).roundToInt())
+                    canvas.drawPath(cardPath, glassFill)
+                    uninked(glassFill)
                 }
 
-                FaceTextEffect.GLASS -> {
-                    val effectiveAlpha = (alpha * fill * backdropReveal).coerceIn(0f, 1f)
-                    if (drawCardWithWallpaperGlass(canvas, layer.radius.coerceIn(0f, 0.5f), color, effectiveAlpha, liquid = true)) {
-                        // Rendered via WallpaperGlass Glass Blur
-                    } else if (backdropShader(true) == null) {
-                        drawCardFallback(canvas, color, tintOf(layer, FaceTextEffect.GLASS), baseAlpha * fill, height)
-                    } else {
-                        val key = "card|${width.roundToInt()}|${height.roundToInt()}|${corner.roundToInt()}"
-                        drawGlassPath(canvas, cardPath, key, color, baseAlpha * fill * backdropReveal, tintOf(layer, FaceTextEffect.GLASS), false)
-                    }
+                FaceTextEffect.GLASS -> if (backdropShader(true) == null) {
+                    drawCardFallback(canvas, color, tintOf(layer, FaceTextEffect.GLASS), baseAlpha * fill, height)
+                } else {
+                    val key = "card|${width.roundToInt()}|${height.roundToInt()}|${corner.roundToInt()}"
+                    drawGlassPath(canvas, cardPath, key, color, baseAlpha * fill * backdropReveal, tintOf(layer, FaceTextEffect.GLASS), text = true)
                 }
             }
         }
@@ -1724,64 +1707,6 @@ class ClockFaceView(
             cardPath.addRoundRect(cardRect, inner, inner, Path.Direction.CW)
             canvas.drawPath(cardPath, outlinePaint)
         }
-    }
-
-    private fun drawCardWithWallpaperGlass(
-        canvas: Canvas,
-        cornerRatio: Float,
-        color: Int,
-        alpha: Float,
-        liquid: Boolean
-    ): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !isAttachedToWindow) return false
-        if (context.packageName != "com.android.systemui" || alpha <= 0.01f) return false
-        if (!drawMatrix.invert(inverseMatrix)) return false
-
-        drawMatrix.mapRect(mappedCardRect, cardRect)
-        if (mappedCardRect.isEmpty) return false
-        val corner = min(mappedCardRect.width(), mappedCardRect.height()) * cornerRatio
-        val density = resources.displayMetrics.density
-        val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-
-        val (blurDp, tintPercent, style) = runCatching {
-            Triple(
-                Xprefs.getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_RADIUS, 24),
-                Xprefs.getSliderInt(LOCKSCREEN_SHORTCUT_BLUR_TINT, 35),
-                GlassTarget.LOCKSCREEN_SHORTCUT.readStyle(Xprefs::getSliderInt, Xprefs::getInt)
-            )
-        }.getOrDefault(Triple(24, 35, GlassStyle.DEFAULT))
-
-        val tintAlpha = (tintPercent.coerceIn(0, 100) * 255 / 100)
-        val baseTint = if (Color.alpha(color) > 0 && color != Color.WHITE && color != Color.BLACK) {
-            color
-        } else if (isNight) {
-            Color.BLACK
-        } else {
-            Color.WHITE
-        }
-        val fillColor = if (tintAlpha <= 0) {
-            Color.TRANSPARENT
-        } else {
-            ColorUtils.setAlphaComponent(baseTint, (tintAlpha * alpha).roundToInt().coerceIn(0, 255))
-        }
-
-        canvas.save()
-        canvas.concat(inverseMatrix)
-        val drawn = WallpaperGlass.draw(
-            host = this,
-            canvas = canvas,
-            rect = mappedCardRect,
-            corner = corner,
-            bottomCorner = corner,
-            blurRadius = blurDp * density,
-            tintColor = fillColor,
-            alpha = alpha,
-            liquid = liquid,
-            style = style
-        )
-        canvas.restore()
-        return drawn
     }
 
     private fun cardFallback(color: Int, tint: Float, alpha: Float): Int =

@@ -260,7 +260,6 @@ private fun ElementSettings(
             if (layer.isSymbolLayer) IconSection(layer, viewModel, onPickIcon) else TextSection(layer, viewModel)
         }
         if (layer.type == FaceLayerType.IMAGE && state.scope != EditScope.AOD) ImageSection(layer, viewModel)
-        if (layer.isAppIcon && state.scope != EditScope.AOD) AppIconSection(layer, viewModel)
         if (layer.isAppWidget && state.scope != EditScope.AOD) AppWidgetSection(layer, viewModel)
         if (layer.isSmartspace && state.scope != EditScope.AOD) SmartspaceSection()
         if (layer.type == FaceLayerType.DATE && state.scope != EditScope.AOD) FormatSection(layer, viewModel)
@@ -332,43 +331,6 @@ private fun ImageSection(layer: FaceLayer, viewModel: EditorViewModel) {
             }
         }
     }
-}
-
-@Composable
-private fun AppIconSection(layer: FaceLayer, viewModel: EditorViewModel) {
-    var picking by remember { androidx.compose.runtime.mutableStateOf(false) }
-    val parts = layer.format.split('|')
-    val pkg = parts.getOrNull(0).orEmpty()
-    val requireUnlock = parts.getOrNull(1) != "0"
-    EditorBlock(stringResource(R.string.layer_app_icon)) {
-        TileRow {
-            item {
-                TextTile(stringResource(R.string.app_icon_change), false, { picking = true }, width = WIDE_TILE)
-            }
-            item {
-                TextTile(stringResource(R.string.app_icon_require_unlock), requireUnlock, {
-                    if (pkg.isNotBlank()) viewModel.updateLayer(layer.id, "app_icon_unlock") { it.copy(format = "$pkg|1") }
-                })
-            }
-            item {
-                TextTile(stringResource(R.string.app_icon_open_direct), !requireUnlock, {
-                    if (pkg.isNotBlank()) viewModel.updateLayer(layer.id, "app_icon_unlock") { it.copy(format = "$pkg|0") }
-                })
-            }
-        }
-    }
-    com.drdisagree.xmorphclock.ui.home.AppIconPickerDialog(
-        visible = picking,
-        initialRequireUnlock = requireUnlock,
-        showUnlockToggle = false,
-        onPick = { pickedPkg, _, _ ->
-            picking = false
-            viewModel.updateLayer(layer.id, "app_icon_pkg") {
-                it.copy(format = "$pickedPkg|${if (requireUnlock) 1 else 0}")
-            }
-        },
-        onDismiss = { picking = false }
-    )
 }
 
 @Composable

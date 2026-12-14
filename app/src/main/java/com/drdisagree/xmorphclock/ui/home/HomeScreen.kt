@@ -283,7 +283,6 @@ fun HomeScreen(
 
     val appWidgets by viewModel.appWidgets.collectAsStateWithLifecycle()
     var pickingAppWidget by rememberSaveable { mutableStateOf(false) }
-    var pickingAppIcon by rememberSaveable { mutableStateOf(false) }
     val appWidgetSetup = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         viewModel.onAppWidgetSetupResult(result.resultCode == Activity.RESULT_OK)
     }
@@ -515,8 +514,6 @@ fun HomeScreen(
                     addingElement = false
                     if (kind == ElementKind.IMAGE) {
                         imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    } else if (kind == ElementKind.APP_ICON) {
-                        pickingAppIcon = true
                     } else if (kind == ElementKind.APP_WIDGET) {
                         viewModel.onLoadAppWidgets()
                         pickingAppWidget = true
@@ -538,14 +535,6 @@ fun HomeScreen(
                     viewModel.onAddAppWidget(option)
                 },
                 onDismiss = { pickingAppWidget = false }
-            )
-            AppIconPickerDialog(
-                visible = pickingAppIcon && !editing,
-                onPick = { pkg, label, requireUnlock ->
-                    pickingAppIcon = false
-                    viewModel.onAddAppIcon(label, pkg, requireUnlock)
-                },
-                onDismiss = { pickingAppIcon = false }
             )
             val iconLayer = editorState.primary?.let { id -> editorState.face?.layers?.firstOrNull { it.id == id } }
             IconPickerDialog(

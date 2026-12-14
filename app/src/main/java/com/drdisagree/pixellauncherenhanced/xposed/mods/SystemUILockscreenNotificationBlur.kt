@@ -199,13 +199,27 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
         val tintAlpha = (tintPercent.coerceIn(0, 100) * 255 / 100)
         val baseTint = when {
             tintColorField != 0 -> tintColorField
+            liquid -> Color.WHITE
             isNight -> Color.BLACK
             else -> Color.WHITE
         }
         val finalTint = if (tintAlpha > 0) {
-            ColorUtils.setAlphaComponent(baseTint, (tintAlpha * effectiveAlpha).roundToInt().coerceIn(0, 255))
+            val scaledAlpha = if (liquid) tintAlpha * 0.22f else tintAlpha.toFloat()
+            ColorUtils.setAlphaComponent(baseTint, (scaledAlpha * effectiveAlpha).roundToInt().coerceIn(0, 255))
         } else {
             Color.TRANSPARENT
+        }
+
+        val effectiveStyle = if (liquid) {
+            style.copy(
+                refraction = maxOf(style.refraction, 0.78f),
+                depth = maxOf(style.depth, 0.72f),
+                dispersion = maxOf(style.dispersion, 0.55f),
+                vibrancy = maxOf(style.vibrancy, 0.65f),
+                rim = maxOf(style.rim, 0.85f)
+            )
+        } else {
+            style.copy(outlineWidth = 0f, outlineOpacity = 0f)
         }
 
         if (WallpaperGlass.draw(
@@ -218,7 +232,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
                 tintColor = finalTint,
                 alpha = effectiveAlpha,
                 liquid = liquid,
-                style = style,
+                style = effectiveStyle,
                 cornerRadii = radii
             )
         ) {
