@@ -117,7 +117,7 @@ internal class TextGlassRenderer {
             color += refracted(coord + float2(-blur, -blur), offset) * 0.16;
             half luma = dot(color, half3(0.2126, 0.7152, 0.0722));
             color = clamp(mix(half3(luma), color, half(saturation)), 0.0, 1.0);
-            color = mix(color, half3(dim.rgb), half(dim.a * exposure));
+            color = mix(color, half3(dim.rgb), half(dim.a));
 
             float rimBand = exp(-d / rimWidth);
             float facing = dot(normal, normalize(float2(-0.5, -0.85)));
@@ -125,7 +125,7 @@ internal class TextGlassRenderer {
             float back = clamp(-facing, 0.0, 1.0);
             half lit = half(clamp(rimBand * (0.16 + 0.5 * light + 0.22 * back) + bend * 0.12 * light + 0.03, 0.0, 1.0));
             half dark = half(clamp(bend * 0.08 * back, 0.0, 1.0));
-            color = clamp(color + (lit - dark) * half(exposure), 0.0, 1.0);
+            color = clamp((color + lit - dark) * half(exposure), 0.0, 1.0);
             return half4(color, 1.0);
         }
     """

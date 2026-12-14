@@ -96,6 +96,12 @@ object WallpaperGlass {
     private val shadowCache = LinkedHashMap<Any, Bitmap>(SHADOW_CACHE_SIZE, 0.75f, true)
     private val shadowDrawPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = Color.BLACK }
     private val shadowMatrix = Matrix()
+    private val clockShaderMatrix = Matrix()
+    private val clockRect = RectF()
+    private var cachedClockBitmap: Bitmap? = null
+    private var cachedClockShader: BitmapShader? = null
+    private var systemUiReceiverRegistered = false
+    private var lastSystemUiWallpaperId = Int.MIN_VALUE
     private val shadowValues = FloatArray(9)
     private val shadowGenerations = WeakHashMap<Path, IntArray>()
     private val clipPath = Path()
@@ -454,6 +460,8 @@ object WallpaperGlass {
     fun invalidateWallpaper(context: Context) {
         smallBase = null
         sharpBase = null
+        cachedClockBitmap = null
+        cachedClockShader = null
         blurCache.clear()
         wallpaperChecked = false
         onOffsetsChanged()
@@ -480,6 +488,7 @@ object WallpaperGlass {
         loading = true
 
         if (context.packageName == "com.android.systemui") {
+            registerSystemUiWallpaperListener(context.applicationContext)
             decodeSystemUiLockWallpaper(context.applicationContext)
             return
         }
@@ -528,7 +537,41 @@ object WallpaperGlass {
         }
     }
 
+    private fun systemUiWallpaperId(context: Context): Int = runCatching {
+        val wm = WallpaperManager.getInstance(context)
+        val lockId = wm.getWallpaperId(WallpaperManager.FLAG_LOCK)
+        if (lockId >= 0) lockId else wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM)
+    }.getOrDefault(lastSystemUiWallpaperId)
+
+    @Suppress("DEPRECATION")
+    private fun registerSystemUiWallpaperListener(appContext: Context) {
+        if (systemUiReceiverRegistered) return
+        systemUiReceiverRegistered = true
+        lastSystemUiWallpaperId = systemUiWallpaperId(appContext)
+        runCatching {
+            val filter = android.content.IntentFilter(android.content.Intent.ACTION_WALLPAPER_CHANGED)
+            appContext.registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: android.content.Intent?) {
+                    lastSystemUiWallpaperId = systemUiWallpaperId(appContext)
+                    invalidateWallpaper(appContext)
+                    checkWallpaper(appContext)
+                }
+            }, filter, Context.RECEIVER_EXPORTED)
+        }
+        runCatching {
+            val wm = WallpaperManager.getInstance(appContext)
+            wm.addOnColorsChangedListener({ _, which ->
+                if ((which and (WallpaperManager.FLAG_LOCK or WallpaperManager.FLAG_SYSTEM)) != 0) {
+                    lastSystemUiWallpaperId = systemUiWallpaperId(appContext)
+                    invalidateWallpaper(appContext)
+                    checkWallpaper(appContext)
+                }
+            }, mainHandler)
+        }
+    }
+
     private fun decodeSystemUiLockWallpaper(context: Context) {
+        lastSystemUiWallpaperId = systemUiWallpaperId(context)
         executor.execute {
             decodedConfig = configKey(context.resources.configuration)
             val result = runCatching {
@@ -611,6 +654,15 @@ object WallpaperGlass {
         (configuration.orientation.toLong() shl 32) or configuration.screenWidthDp.toLong()
 
     fun ensureDisplay(host: View) {
+        if (host.context.packageName == "com.android.systemui" && !loading) {
+            val currentId = systemUiWallpaperId(host.context)
+            if (lastSystemUiWallpaperId != Int.MIN_VALUE && currentId != lastSystemUiWallpaperId) {
+                lastSystemUiWallpaperId = currentId
+                invalidateWallpaper(host.context)
+                checkWallpaper(host.context)
+                return
+            }
+        }
         val key = configKey(host.resources.configuration)
         if (decodedConfig == key || decodedConfig == UNSET_CONFIG || loading || liveWallpaper) return
         decodedConfig = UNSET_CONFIG
@@ -677,6 +729,38 @@ object WallpaperGlass {
             }
         }
         return softer ?: softest ?: base
+    }
+
+    fun clockGlassShader(host: View, blurRadiusPx: Float): Shader? {
+        track(host)
+        checkWallpaper(host.context)
+        ensureDisplay(host)
+        if (!isAvailable()) return null
+
+        val screenWidth = host.resources.displayMetrics.widthPixels
+        val screenHeight = host.rootView.height.takeIf { it > 0 } ?: host.resources.displayMetrics.heightPixels
+        val bitmap = clearBitmap(max(blurRadiusPx, depthBlur), screenWidth) ?: return null
+
+        wallpaperBounds(bitmap.width, bitmap.height, screenWidth, screenHeight, target)
+        host.getLocationInWindow(location)
+        val hostScale = host.cumulativeScale()
+
+        val shader = if (cachedClockBitmap === bitmap && cachedClockShader != null) {
+            cachedClockShader!!
+        } else {
+            BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also {
+                cachedClockBitmap = bitmap
+                cachedClockShader = it
+            }
+        }
+        clockRect.set(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
+        clockShaderMatrix.setRectToRect(clockRect, target, Matrix.ScaleToFit.FILL)
+        clockShaderMatrix.postTranslate(-location[0].toFloat(), -location[1].toFloat())
+        if (hostScale != 1f) {
+            clockShaderMatrix.postScale(1f / hostScale, 1f / hostScale)
+        }
+        shader.setLocalMatrix(clockShaderMatrix)
+        return shader
     }
 
     fun draw(

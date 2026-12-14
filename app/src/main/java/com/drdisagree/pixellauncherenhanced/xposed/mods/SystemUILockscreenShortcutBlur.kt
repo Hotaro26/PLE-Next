@@ -55,6 +55,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             style = GlassTarget.LOCKSCREEN_SHORTCUT.readStyle(this::getSliderInt, this::getInt)
             batterySaver = BatterySaverHelper.readConfig(this)
         }
+        WallpaperGlass.onOffsetsChanged()
         trackedButtons.toList().forEach { button ->
             button.post {
                 if (enabled) installBlurBackground(button)

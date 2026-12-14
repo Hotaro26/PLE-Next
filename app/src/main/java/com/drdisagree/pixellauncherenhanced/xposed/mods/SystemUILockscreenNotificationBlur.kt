@@ -28,6 +28,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelp
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.getFieldSilently
+import com.drdisagree.xmorphclock.engine.render.TextGlassRenderer
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.roundToInt
@@ -53,6 +54,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
     private val cardRect = RectF()
     private val cardPath = Path()
     private val fallbackRadii = FloatArray(8)
+    private var textGlassRenderer: TextGlassRenderer? = null
 
     private val rowClass: Class<*>? by lazy {
         findClass("com.android.systemui.statusbar.notification.row.ExpandableNotificationRow", suppressError = true)
@@ -72,6 +74,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
     }
 
     private fun invalidateAll() {
+        WallpaperGlass.onOffsetsChanged()
         bgViews.toList().forEach { view ->
             view.post { view.invalidate() }
         }
@@ -211,15 +214,37 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
         }
 
         val effectiveStyle = if (liquid) {
-            style.copy(
-                refraction = maxOf(style.refraction, 0.78f),
-                depth = maxOf(style.depth, 0.72f),
-                dispersion = maxOf(style.dispersion, 0.55f),
-                vibrancy = maxOf(style.vibrancy, 0.65f),
-                rim = maxOf(style.rim, 0.85f)
-            )
+            style
         } else {
             style.copy(outlineWidth = 0f, outlineOpacity = 0f)
+        }
+
+        if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val clockShader = WallpaperGlass.clockGlassShader(view, blurDp * density)
+            if (clockShader != null) {
+                val renderer = textGlassRenderer ?: TextGlassRenderer().also { textGlassRenderer = it }
+                cardPath.reset()
+                cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
+                val key = "notif_${radii[0].roundToInt()}_${radii[4].roundToInt()}"
+                val tintAmount = (tintPercent.coerceIn(0, 100) / 100f) * 0.45f
+                val effectiveBlur = (blurDp.coerceAtLeast(1) / 24f) * 1.5f * density
+                val effectiveRefraction = (style.refraction.coerceAtLeast(0.1f)) * 10f * density
+                val effectiveRim = (0.5f + style.rim * 0.7f) * density
+                renderer.draw(
+                    canvas = canvas,
+                    path = cardPath,
+                    key = key,
+                    image = clockShader,
+                    alpha = (effectiveAlpha * 255).roundToInt().coerceIn(0, 255),
+                    tint = baseTint,
+                    tintAmount = tintAmount,
+                    rim = effectiveRim,
+                    refraction = effectiveRefraction,
+                    blur = effectiveBlur,
+                    exposure = 1f
+                )
+                return true
+            }
         }
 
         if (WallpaperGlass.draw(

@@ -251,6 +251,28 @@
                 android:value="lockscreenshortcut" />
         </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu>
 
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_lockscreenshortcutblurradius"
+            android:title="@string/lockscreen_shortcut_blur_radius_title"
+            app:defaultValue="24"
+            app:iconSpaceReserved="false"
+            app:maxVal="35"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="dp" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_lockscreenshortcutblurtint"
+            android:title="@string/lockscreen_shortcut_blur_tint_title"
+            app:defaultValue="35"
+            app:iconSpaceReserved="false"
+            app:maxVal="85"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="5"
+            app:valueFormat="%" />
+
         <com.drdisagree.pixellauncherenhanced.ui.preferences.ListPreference
             android:defaultValue="off"
             android:dialogTitle="@string/lockscreen_notif_blur_title"
@@ -272,6 +294,28 @@
                 android:name="glass_target"
                 android:value="lockscreennotif" />
         </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceMenu>
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_lockscreennotifblurradius"
+            android:title="@string/lockscreen_notif_blur_radius_title"
+            app:defaultValue="24"
+            app:iconSpaceReserved="false"
+            app:maxVal="35"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="1"
+            app:valueFormat="dp" />
+
+        <com.drdisagree.pixellauncherenhanced.ui.preferences.SliderPreference
+            android:key="xposed_lockscreennotifblurtint"
+            android:title="@string/lockscreen_notif_blur_tint_title"
+            app:defaultValue="35"
+            app:iconSpaceReserved="false"
+            app:maxVal="85"
+            app:minVal="0"
+            app:showResetButton="true"
+            app:tickInterval="5"
+            app:valueFormat="%" />
 
     </com.drdisagree.pixellauncherenhanced.ui.preferences.PreferenceCategory>
 
