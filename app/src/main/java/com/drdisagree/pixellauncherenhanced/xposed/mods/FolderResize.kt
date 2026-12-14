@@ -130,7 +130,9 @@ class FolderResize(context: Context) : ModPack(context) {
                     val scaled = icon.scaledBackgroundBounds() ?: bounds
                     val corner = icon.drawnCorner(scaled)
                     param.setObjectExtra(DRAW_SAVE, canvas.save())
-                    canvas.clipPath(Path().apply { addRoundRect(scaled, corner, corner, Path.Direction.CW) })
+                    if (icon.isResizeAnimating()) {
+                        canvas.clipPath(Path().apply { addRoundRect(scaled, corner, corner, Path.Direction.CW) })
+                    }
                     canvas.scale(scale, scale, bounds.centerX(), bounds.centerY())
                 }, after = { param ->
                     val save = param.getObjectExtra(DRAW_SAVE) as? Int ?: return@runAround

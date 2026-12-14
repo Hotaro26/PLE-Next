@@ -7,8 +7,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
@@ -29,6 +31,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.hook.hookMethod
 import com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit.BatterySaverHelper
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.reflection.callMethodSilently
+import com.drdisagree.xmorphclock.engine.render.TextGlassRenderer
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.min
@@ -43,6 +46,7 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
     private var tintPercent = DEFAULT_TINT
     private var style = GlassStyle.DEFAULT
     private var batterySaver = BatterySaverHelper.Config()
+    private var textGlassRenderer: TextGlassRenderer? = null
     private var installing = false
     private val trackedButtons: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private val baseSizes: MutableMap<View, Pair<Int, Int>> = Collections.synchronizedMap(WeakHashMap())
@@ -162,7 +166,8 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
 
         private var blurDrawable: Drawable? = null
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val circleRect = android.graphics.RectF()
+        private val circleRect = RectF()
+        private val circlePath = Path()
         private var currentAlpha = 255
 
         override fun draw(canvas: Canvas) {
@@ -212,17 +217,58 @@ class SystemUILockscreenShortcutBlur(context: Context) : ModPack(context) {
             }
 
             circleRect.set(bounds)
+            if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val intensity = (blurDp / 24f).coerceIn(0f, 2f)
+                val glassShader = WallpaperGlass.clockGlassShader(host, blurDp * density)
+                if (glassShader != null) {
+                    val renderer = textGlassRenderer ?: TextGlassRenderer().also { textGlassRenderer = it }
+                    circlePath.reset()
+                    circlePath.addOval(circleRect, Path.Direction.CW)
+                    val baseTint = if (activated) {
+                        if (isNight) Color.WHITE else Color.BLACK
+                    } else if (isNight) {
+                        Color.BLACK
+                    } else {
+                        Color.WHITE
+                    }
+                    val tintAmount = if (activated) {
+                        maxOf(0.5f, (tintPercent.coerceIn(0, 100) / 100f) * 0.45f)
+                    } else {
+                        (tintPercent.coerceIn(0, 100) / 100f) * 0.45f
+                    }
+                    val effectiveBlur = (1.5f + intensity * 1.5f) * density
+                    val effectiveRefraction = style.refraction.coerceAtLeast(0.1f) * 10f * density
+                    val effectiveRim = (0.5f + style.rim * 0.7f) * density
+                    renderer.draw(
+                        canvas = canvas,
+                        path = circlePath,
+                        key = "shortcut_${bounds.width()}x${bounds.height()}",
+                        image = glassShader,
+                        alpha = (opacity * 255).roundToInt().coerceIn(0, 255),
+                        tint = baseTint,
+                        tintAmount = tintAmount,
+                        rim = effectiveRim,
+                        refraction = effectiveRefraction,
+                        blur = effectiveBlur,
+                        exposure = 1f
+                    )
+                    return
+                }
+            }
+
+            val frostedStyle = style.copy(outlineWidth = 0f, outlineOpacity = 0f)
+            val frostedBlurDp = (blurDp * 1.6f).coerceAtLeast(12f)
             if (WallpaperGlass.draw(
                     host = host,
                     canvas = canvas,
                     rect = circleRect,
                     corner = radius,
                     bottomCorner = radius,
-                    blurRadius = blurDp * density,
+                    blurRadius = frostedBlurDp * density,
                     tintColor = fillColor,
                     alpha = opacity,
-                    liquid = liquid,
-                    style = style
+                    liquid = false,
+                    style = frostedStyle
                 )
             ) return
 

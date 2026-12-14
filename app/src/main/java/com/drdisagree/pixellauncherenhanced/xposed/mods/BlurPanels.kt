@@ -1630,7 +1630,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                         hotseat.translationX, hotseat.translationY,
                         hotseat.scaleX, hotseat.scaleY, hotseat.visibleAlpha(), hotseat.isShown,
                         WallpaperGlass.offsetX, WallpaperGlass.zoom, WallpaperGlass.isAvailable(),
-                        drawerCover(dragLayer)
+                        drawerCover(dragLayer), batterySaver
                     ).hashCode()
                     if (state != lastState) {
                         lastState = state
@@ -2121,8 +2121,8 @@ class BlurPanels(context: Context) : ModPack(context) {
         alphaScale: Float = 1f
     ): Boolean {
         if (!active) return false
-        BatterySaverHelper.drawPlainRect(
-            canvas, rect, corner, radii, batterySaverPaint, batterySaverPath, tint, alphaScale
+        BatterySaverHelper.drawStaticRect(
+            canvas, rect, corner, radii, batterySaverPaint, batterySaverPath, context, batterySaver, alphaScale
         )
         return true
     }

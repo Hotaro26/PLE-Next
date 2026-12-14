@@ -79,8 +79,13 @@ class FolderFrost(private val host: View) {
 
     fun start(targets: List<View>, width: Int, height: Int, originView: View? = host.parent as? View) {
         snapshot?.discardDisplayList()
+        snapshot = null
         releaseBaked()
         appliedRadius = -1f
+        if (targets.isEmpty()) {
+            ensureWallpaperBlur()
+            return
+        }
         val content = RenderNode(CONTENT_NAME).apply {
             setPosition(0, 0, width, height)
             val canvas = beginRecording(width, height)

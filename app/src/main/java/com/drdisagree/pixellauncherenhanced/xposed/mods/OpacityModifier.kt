@@ -61,6 +61,8 @@ import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
 import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime
 import java.lang.ref.WeakReference
 import java.lang.reflect.Modifier
+import java.util.Collections
+import java.util.WeakHashMap
 
 class OpacityModifier(context: Context) : ModPack(context) {
 
@@ -82,6 +84,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
     private var folderStyle = GlassStyle.DEFAULT
     private var folderPanelStyle = GlassStyle.DEFAULT
     private var batterySaver = BatterySaverHelper.Config()
+    private val folderViews: MutableSet<View> = Collections.newSetFromMap(WeakHashMap())
     private var folderBlurAnimator: ValueAnimator? = null
     private var folderFrost: FolderFrost? = null
     private val previewRect = RectF()
@@ -111,6 +114,18 @@ class OpacityModifier(context: Context) : ModPack(context) {
 
         if (BatterySaverHelper.isBatterySaverKey(key.firstOrNull())) {
             WallpaperGlass.onOffsetsChanged()
+            folderViews.toList().forEach { view ->
+                view.post {
+                    if (batterySaver.enabled && batterySaver.folders) {
+                        (view.getFieldSilently("mBackground") as? GradientDrawable)?.let { bg ->
+                            val fill = BatterySaverHelper.resolveFillColor(view.context, batterySaver)
+                            bg.setColor(ColorUtils.setAlphaComponent(fill, 255))
+                            bg.alpha = Color.alpha(fill)
+                        }
+                    }
+                    view.invalidate()
+                }
+            }
             return
         }
 
@@ -348,16 +363,25 @@ class OpacityModifier(context: Context) : ModPack(context) {
             .hookMethod("onFinishInflate", "animateOpen")
             .suppressError()
             .runAfter { param ->
+                val folder = param.thisObject as? View ?: return@runAfter
+                folderViews.add(folder)
+                val background = folder.getFieldSilently("mBackground") as? GradientDrawable ?: return@runAfter
+                if (batterySaver.enabled && batterySaver.folders) {
+                    val fill = BatterySaverHelper.resolveFillColor(folder.context, batterySaver)
+                    background.setColor(ColorUtils.setAlphaComponent(fill, 255))
+                    background.alpha = Color.alpha(fill)
+                    return@runAfter
+                }
                 val alpha = when {
                     folderGlass() -> 0
                     folderBackgroundOpacity >= 0 -> folderBackgroundOpacity
                     else -> 255
                 }
-                (param.thisObject.getFieldSilently("mBackground") as? GradientDrawable)?.alpha = alpha
+                background.alpha = alpha
             }
 
         findClass("com.android.launcher3.views.ClipIconView", suppressError = true)
-            .hookMethod("draw")
+            .hookMethod("draw", "onDraw")
             .suppressError()
             .runBefore { param ->
                 val view = param.thisObject as? View ?: return@runBefore
@@ -403,13 +427,18 @@ class OpacityModifier(context: Context) : ModPack(context) {
             .suppressError()
             .runAround(before = { param ->
                 if (FolderShape.isDrawing) return@runAround
+                val bsFolders = batterySaver.enabled && batterySaver.folders
                 val glass = folderGlass()
-                if (folderBackgroundOpacity < 0 && !glass) return@runAround
+                if (folderBackgroundOpacity < 0 && !glass && !bsFolders) return@runAround
 
                 val color = param.thisObject.getFieldSilently("mBgColor") as? Int ?: return@runAround
                 param.setObjectExtra(PREVIEW_ORIGINAL_COLOR, color)
 
                 val context = param.thisObject.getFieldSilently("mContext") as? Context
+                if (bsFolders && context != null) {
+                    param.thisObject.setFieldSilently("mBgColor", BatterySaverHelper.resolveFillColor(context, batterySaver))
+                    return@runAround
+                }
                 val base = context?.takeIf { glass }?.folderBackgroundColor() ?: color
                 val alpha = if (folderBackgroundOpacity >= 0) folderBackgroundOpacity else Color.alpha(base)
                 param.thisObject.setFieldSilently("mBgColor", ColorUtils.setAlphaComponent(base, alpha))
@@ -449,7 +478,8 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 frosted.home = inDrawer
                 frosted.shapeSize = (folder.getFieldSilently("mFolderIcon")?.getFieldSilently("mBackground")
                     ?.getFieldSilently("previewSize") as? Int)?.toFloat() ?: 0f
-                frosted.start(folder.blurTargets(dragLayer), dragLayer.width, dragLayer.height)
+                val targets = if (inDrawer) folder.blurTargets(dragLayer) else emptyList()
+                frosted.start(targets, dragLayer.width, dragLayer.height)
                 folderFrost = frosted
                 animateFolderBlur(1f, folder.getFieldSilently("mCurrentAnimator") as? Animator)
             }
@@ -458,7 +488,17 @@ class OpacityModifier(context: Context) : ModPack(context) {
             .hookMethod("dispatchDraw")
             .suppressError()
             .runBefore { param ->
-                val background = param.thisObject.getFieldSilently("mBackground") as? GradientDrawable
+                val folder = param.thisObject as? View ?: return@runBefore
+                folderViews.add(folder)
+                val background = folder.getFieldSilently("mBackground") as? GradientDrawable
+                if (batterySaver.enabled && batterySaver.folders) {
+                    if (background != null) {
+                        val fill = BatterySaverHelper.resolveFillColor(folder.context, batterySaver)
+                        background.setColor(ColorUtils.setAlphaComponent(fill, 255))
+                        background.alpha = Color.alpha(fill)
+                    }
+                    return@runBefore
+                }
                 if (folderGlass()) background?.alpha = 0
                 val frost = param.thisObject.getExtraFieldSilently(FOLDER_FROST) as? FolderFrost
                     ?: return@runBefore
@@ -514,9 +554,9 @@ class OpacityModifier(context: Context) : ModPack(context) {
             .suppressError()
             .runBefore { param ->
                 pendingFolderOutline = null
-                if (!folderGlass()) return@runBefore
-
                 val folderIcon = param.thisObject as View
+                folderViews.add(folderIcon)
+                if (!folderGlass()) return@runBefore
                 if (folderIcon.getFieldSilently("mBackgroundIsVisible") == false || GestureMod.coversFolder(folderIcon)) {
                     (folderIcon.getExtraFieldSilently(PREVIEW_BLUR) as? BlurPanel)?.markHidden(fadeOnRestore = false)
                     return@runBefore
@@ -772,6 +812,8 @@ class OpacityModifier(context: Context) : ModPack(context) {
 
         private val rect = RectF()
         private val bounds = Rect()
+        private val clipRect = RectF()
+        private val canvasClip = Rect()
 
         override fun draw(canvas: Canvas) {
             val manager = folderIcon.getFieldSilently("mPreviewItemManager")
@@ -781,6 +823,26 @@ class OpacityModifier(context: Context) : ModPack(context) {
             val offsetY = bounds.top
             rect.set(background.bounds)
             rect.insetByRatio(folderIcon.previewRatio(rect.width()))
+            val clip = (host.getFieldSilently("mClipPath") ?: host.getFieldSilently("mRevealPath"))?.let {
+                it as? Path ?: it.getFieldSilently("path") as? Path
+            }
+            if (clip != null && !clip.isEmpty) {
+                clip.computeBounds(clipRect, true)
+                if (!clipRect.isEmpty && clipRect.width() < rect.width()) {
+                    rect.set(clipRect)
+                }
+            }
+            if (canvas.getClipBounds(canvasClip) && !canvasClip.isEmpty) {
+                val cw = canvasClip.width().toFloat()
+                val ch = canvasClip.height().toFloat()
+                val side = minOf(cw, ch)
+                if (side > 0f && side < rect.width()) {
+                    val cx = canvasClip.exactCenterX()
+                    val cy = canvasClip.exactCenterY()
+                    rect.set(cx - side / 2f, cy - side / 2f, cx + side / 2f, cy + side / 2f)
+                }
+            }
+            android.util.Log.d("PLE_CROP", "LiveFolderPreview bg=${background.bounds} previewSize=$previewSize rect=$rect clipRect=$clipRect multi=${folderIcon.tag.getFieldSilently("spanX")}x${folderIcon.tag.getFieldSilently("spanY")}")
             if (manager == null || !hasBounds || rect.isEmpty) {
                 inner.draw(canvas)
                 return
@@ -839,11 +901,21 @@ class OpacityModifier(context: Context) : ModPack(context) {
     ) : Drawable() {
 
         private val rect = RectF()
+        private val clipRect = RectF()
         private val shapePath = Path()
 
         override fun draw(canvas: Canvas) {
             rect.set(bounds)
             rect.insetByRatio(folderIcon.previewRatio(rect.width()))
+            val clip = (host.getFieldSilently("mClipPath") ?: host.getFieldSilently("mRevealPath"))?.let {
+                it as? Path ?: it.getFieldSilently("path") as? Path
+            }
+            if (clip != null && !clip.isEmpty) {
+                clip.computeBounds(clipRect, true)
+                if (!clipRect.isEmpty && clipRect.width() < rect.width()) {
+                    rect.set(clipRect)
+                }
+            }
             if (rect.isEmpty) {
                 inner.draw(canvas)
                 return

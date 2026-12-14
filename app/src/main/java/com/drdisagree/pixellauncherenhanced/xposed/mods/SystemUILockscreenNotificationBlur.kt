@@ -207,7 +207,6 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
         val tintAlpha = (tintPercent.coerceIn(0, 100) * 255 / 100)
         val baseTint = when {
             tintColorField != 0 -> tintColorField
-            liquid -> Color.WHITE
             isNight -> Color.BLACK
             else -> Color.WHITE
         }
@@ -233,7 +232,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
                 cardPath.addRoundRect(cardRect, radii, Path.Direction.CW)
                 val key = "notif_${radii[0].roundToInt()}_${radii[4].roundToInt()}"
                 val tintAmount = (tintPercent.coerceIn(0, 100) / 100f) * 0.45f
-                val effectiveBlur = (1.2f + intensity * 2.2f) * density
+                val effectiveBlur = (1.5f + intensity * 2.0f) * density
                 val effectiveRefraction = (style.refraction.coerceAtLeast(0.1f)) * 10f * density
                 val effectiveRim = (0.5f + style.rim * 0.7f) * density
                 renderer.draw(
@@ -253,7 +252,7 @@ class SystemUILockscreenNotificationBlur(context: Context) : ModPack(context) {
             }
         }
 
-        val frostedBlurDp = 4f + (blurIntensity.coerceIn(0, 100) / 100f) * 30f
+        val frostedBlurDp = 12f + (blurIntensity.coerceIn(0, 100) / 100f) * 48f
         if (WallpaperGlass.draw(
                 host = view,
                 canvas = canvas,
