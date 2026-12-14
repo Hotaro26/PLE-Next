@@ -348,8 +348,12 @@ class OpacityModifier(context: Context) : ModPack(context) {
             .hookMethod("onFinishInflate", "animateOpen")
             .suppressError()
             .runAfter { param ->
-                (param.thisObject.getFieldSilently("mBackground") as? GradientDrawable)
-                    ?.alpha = folderBackgroundOpacity.takeIf { it >= 0 } ?: 255
+                val alpha = when {
+                    folderGlass() -> 0
+                    folderBackgroundOpacity >= 0 -> folderBackgroundOpacity
+                    else -> 255
+                }
+                (param.thisObject.getFieldSilently("mBackground") as? GradientDrawable)?.alpha = alpha
             }
 
         findClass("com.android.launcher3.views.ClipIconView", suppressError = true)
@@ -429,6 +433,10 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 frosted.maxRadius = ownBlur
                 frosted.backdropRadius = if (inDrawer) IconGlass.drawerBlur(folder, ownBlur) else null
                 frosted.backdropTint = if (inDrawer) IconGlass.drawerBackdropTint(folder) ?: 0 else 0
+                frosted.folderTint = folder.context.folderBackgroundColor()?.let { base ->
+                    val alpha = if (folderBackgroundOpacity >= 0) folderBackgroundOpacity else Color.alpha(base)
+                    if (alpha == 0) 0 else ColorUtils.setAlphaComponent(base, alpha)
+                } ?: 0
                 frosted.liquid = folderLiquid
                 frosted.style = folderStyle
                 frosted.home = inDrawer
@@ -462,6 +470,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
                 if (animating && (clip == null || clip.isEmpty)) return@runBefore
                 val background = param.thisObject.getFieldSilently("mBackground") as? GradientDrawable
                     ?: return@runBefore
+                if (folderGlass()) background.alpha = 0
 
                 frost.draw(canvas, clip, background.bounds, background.cornerRadius)
                 outlinedFolderBackground = background

@@ -59,6 +59,7 @@ class FolderFrost(private val host: View) {
 
     var backdropRadius: Float? = null
     var backdropTint = 0
+    var folderTint = 0
     var liquid = false
     private var panelStyle = GlassStyle.DEFAULT
     var style = GlassStyle.DEFAULT
@@ -131,6 +132,7 @@ class FolderFrost(private val host: View) {
             part.maxRadius = maxRadius
             part.backdropRadius = backdropRadius
             part.backdropTint = backdropTint
+            part.folderTint = folderTint
             part.liquid = liquid
             part.style = style
             part.home = home
@@ -274,7 +276,7 @@ class FolderFrost(private val host: View) {
         } else {
             min(cornerRadius, min(pathBounds.width(), pathBounds.height()) / 2f)
         }
-        val dim = scrimColor()?.takeIf { !home } ?: 0
+        val dim = if (home || folderTint != 0) 0 else scrimColor() ?: 0
         if (liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             WallpaperGlass.drawLiquidShadow(
                 canvas, clip, host.resources.displayMetrics.density, progress, strength = style.shadow, cached = false
@@ -359,6 +361,14 @@ class FolderFrost(private val host: View) {
             canvas.drawRenderNode(node)
             if (dim != 0) canvas.drawColor(dim, PorterDuff.Mode.SRC_ATOP)
             canvas.restore()
+            canvas.restore()
+        }
+
+        if (glass && folderTint != 0) {
+            scrimPaint.color = folderTint
+            canvas.save()
+            canvas.clipPath(clip)
+            canvas.drawPaint(scrimPaint)
             canvas.restore()
         }
 
