@@ -13,6 +13,7 @@ import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -345,10 +346,122 @@ class FolderResize(context: Context) : ModPack(context) {
                 if (FolderResizeFrame.dispatch(dragLayer, event)) param.result = true
             }
 
+        findClass("com.android.launcher3.folder.Folder", suppressError = true).apply {
+            hookMethod("handleClose")
+                .suppressError()
+                .runBefore { param ->
+                    val folder = param.thisObject as? View ?: return@runBefore
+                    val animate = param.args.getOrNull(0) == true
+                    if (!enabled || !animate) {
+                        folder.removeExtraField(PENDING_CLOSE)
+                        return@runBefore
+                    }
+                    val icon = folder.getFieldSilently("mFolderIcon") as? View ?: return@runBefore
+                    if (!icon.isMultiSpan()) return@runBefore
+                    if (folder.getFieldSilently("mIsAnimatingClosed") == true) return@runBefore
+                    if (folder.getExtraFieldSilently(PENDING_CLOSE) == true) {
+                        param.result = null
+                        return@runBefore
+                    }
+                    val content = folder.getFieldSilently("mContent") as? View ?: return@runBefore
+                    val page = content.callMethodSilently("getCurrentPage") as? Int ?: 0
+                    if (page == 0) return@runBefore
+
+                    folder.setExtraField(PENDING_CLOSE, true)
+                    folder.post {
+                        if (folder.getExtraFieldSilently(PENDING_CLOSE) == true) {
+                            folder.setFieldSilently("mIsOpen", true)
+                        }
+                    }
+                    content.callMethodSilently("snapToPage", 0)
+                    val deadline = SystemClock.uptimeMillis() + 450L
+                    val check = object : Runnable {
+                        override fun run() {
+                            if (!folder.isAttachedToWindow || folder.getExtraFieldSilently(PENDING_CLOSE) != true) {
+                                folder.removeExtraField(PENDING_CLOSE)
+                                return
+                            }
+                            val current = content.callMethodSilently("getCurrentPage") as? Int ?: 0
+                            val transitioning = content.callMethodSilently("isPageInTransition") == true
+                            if ((!transitioning && current == 0) || SystemClock.uptimeMillis() >= deadline) {
+                                folder.removeExtraField(PENDING_CLOSE)
+                                folder.callMethodSilently("close", true)
+                            } else {
+                                content.postOnAnimation(this)
+                            }
+                        }
+                    }
+                    content.postOnAnimation(check)
+                    param.result = null
+                }
+
+            hookMethod("onDetachedFromWindow")
+                .suppressError()
+                .runAfter { param ->
+                    (param.thisObject as? View)?.removeExtraField(PENDING_CLOSE)
+                }
+        }
+
         findClass("com.android.launcher3.Launcher", suppressError = true)
             .hookMethod("onStop", "onNewIntent")
             .suppressError()
             .runBefore { FolderResizeFrame.dismissAll() }
+
+        findClass("com.android.launcher3.folder.Folder", suppressError = true).apply {
+            hookMethod("handleClose")
+                .suppressError()
+                .runBefore { param ->
+                    val folder = param.thisObject as? View ?: return@runBefore
+                    val animate = param.args.getOrNull(0) == true
+                    if (!enabled || !animate) {
+                        folder.removeExtraField(PENDING_CLOSE)
+                        return@runBefore
+                    }
+                    val icon = folder.getFieldSilently("mFolderIcon") as? View ?: return@runBefore
+                    if (!icon.isMultiSpan()) return@runBefore
+                    if (folder.getFieldSilently("mIsAnimatingClosed") == true) return@runBefore
+                    if (folder.getExtraFieldSilently(PENDING_CLOSE) == true) {
+                        param.result = null
+                        return@runBefore
+                    }
+                    val content = folder.getFieldSilently("mContent") as? View ?: return@runBefore
+                    val page = content.callMethodSilently("getCurrentPage") as? Int ?: 0
+                    if (page == 0) return@runBefore
+
+                    folder.setExtraField(PENDING_CLOSE, true)
+                    folder.post {
+                        if (folder.getExtraFieldSilently(PENDING_CLOSE) == true) {
+                            folder.setFieldSilently("mIsOpen", true)
+                        }
+                    }
+                    content.callMethodSilently("snapToPage", 0)
+                    val deadline = SystemClock.uptimeMillis() + 450L
+                    val check = object : Runnable {
+                        override fun run() {
+                            if (!folder.isAttachedToWindow || folder.getExtraFieldSilently(PENDING_CLOSE) != true) {
+                                folder.removeExtraField(PENDING_CLOSE)
+                                return
+                            }
+                            val current = content.callMethodSilently("getCurrentPage") as? Int ?: 0
+                            val transitioning = content.callMethodSilently("isPageInTransition") == true
+                            if ((!transitioning && current == 0) || SystemClock.uptimeMillis() >= deadline) {
+                                folder.removeExtraField(PENDING_CLOSE)
+                                folder.callMethodSilently("close", true)
+                            } else {
+                                content.postOnAnimation(this)
+                            }
+                        }
+                    }
+                    content.postOnAnimation(check)
+                    param.result = null
+                }
+
+            hookMethod("onDetachedFromWindow")
+                .suppressError()
+                .runAfter { param ->
+                    (param.thisObject as? View)?.removeExtraField(PENDING_CLOSE)
+                }
+        }
 
         findClass("com.android.launcher3.Launcher", suppressError = true)
             .hookMethod("getFirstHomeElementForAppClose")
@@ -644,6 +757,7 @@ class FolderResize(context: Context) : ModPack(context) {
         private const val LAST_BASE = "pleFolderResizeLastBase"
         private const val OLD_PARAMS = "pleFolderResizeOldParams"
         private const val RESIZE_ANIMATION = "pleFolderResizeAnimation"
+        private const val PENDING_CLOSE = "pleFolderResizePendingClose"
         private const val ANIMATION_DURATION = 400L
         private const val LAUNCH_SOURCE = "pleFolderResizeLaunchSource"
         private const val LAUNCH_HOST = "pleFolderResizeLaunchHost"
