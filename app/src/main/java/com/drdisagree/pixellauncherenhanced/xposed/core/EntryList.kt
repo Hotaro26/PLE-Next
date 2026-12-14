@@ -11,6 +11,7 @@ import com.drdisagree.pixellauncherenhanced.xposed.mods.SmartDrawer
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppSearchAlias
 import com.drdisagree.pixellauncherenhanced.xposed.mods.DisableDock
 import com.drdisagree.pixellauncherenhanced.xposed.mods.EndlessPages
+import com.drdisagree.pixellauncherenhanced.xposed.mods.FolderResize
 import com.drdisagree.pixellauncherenhanced.xposed.mods.IconPacks
 import com.drdisagree.pixellauncherenhanced.xposed.mods.IconShapes
 import com.drdisagree.pixellauncherenhanced.xposed.mods.AppShortcuts
@@ -83,6 +84,7 @@ object EntryList {
         AppSearchAlias::class.java,
         LockLayout::class.java,
         EndlessPages::class.java,
+        FolderResize::class.java,
         PageTransitions::class.java,
         WidgetResize::class.java,
         DrawerSearchbar::class.java,

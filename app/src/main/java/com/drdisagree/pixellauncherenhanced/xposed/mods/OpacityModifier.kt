@@ -58,9 +58,9 @@ import com.drdisagree.pixellauncherenhanced.xposed.reflection.setFieldSilently
 import com.drdisagree.pixellauncherenhanced.xposed.prefs.XPrefs.Xprefs
 import com.drdisagree.pixellauncherenhanced.xposed.hook.HookParam
 import com.drdisagree.pixellauncherenhanced.xposed.core.LoadedPackage
+import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime
 import java.lang.ref.WeakReference
-import java.lang.reflect.Method
-import java.util.WeakHashMap
+import java.lang.reflect.Modifier
 
 class OpacityModifier(context: Context) : ModPack(context) {
 
@@ -69,9 +69,6 @@ class OpacityModifier(context: Context) : ModPack(context) {
     private var recentsBackgroundOpacity: Int = -1
     private var disableRecentsLiveTile: Boolean = false
     private var folderBackgroundOpacity: Int = -1
-    private val shapeCorners = WeakHashMap<Any, Pair<Float, Float>>()
-    private val addToPathMethods = HashMap<Class<*>, Method?>()
-    private val folderPaths = WeakHashMap<Any, Pair<Float, Path>>()
     private var folderColorKey: Int? = null
     private var folderColor: Int? = null
     private val folderGlassRect = RectF()
@@ -321,6 +318,12 @@ class OpacityModifier(context: Context) : ModPack(context) {
                     )
                 }
             }
+
+        RECENTS_SCRIM_CALLERS.forEach { (className, methodName) ->
+            findClass(className, suppressError = true)?.declaredMethods
+                ?.filter { it.name == methodName && !Modifier.isAbstract(it.modifiers) }
+                ?.forEach { runCatching { ModuleRuntime.module.deoptimize(it) } }
+        }
 
         hintStateClass
             .hookMethod("getWorkspaceScrimColor")
@@ -660,33 +663,11 @@ class OpacityModifier(context: Context) : ModPack(context) {
             }
     }
 
-    private fun View.folderShape(): Any? {
-        val themeManager = findClass("com.android.launcher3.graphics.ThemeManager", suppressError = true)
-            ?.getStaticFieldSilently("INSTANCE")
-            ?.callMethodSilently("get", context)
-            ?: return null
-        return themeManager.getFieldSilently("iconState")?.getFieldSilently("folderShape")
-    }
+    private fun View.folderShape(): Any? = FolderShape.themeShape(context)
 
-    private fun Any.cornerRadius(radius: Float): Float {
-        (getFieldSilently("radiusRatio") as? Float)?.let { return radius * it }
-        if (javaClass.simpleName.endsWith("Circle")) return radius
+    private fun Any.cornerRadius(radius: Float): Float = FolderShape.corner(this, radius)
 
-        shapeCorners[this]?.takeIf { it.first == radius }?.let { return it.second }
-        val path = Path()
-        if (!addShapeToPath(path, radius)) return radius
-        val bounds = RectF().also { path.computeBounds(it, true) }
-        if (bounds.isEmpty) return radius
-        return WallpaperGlass.pathCorner(path, bounds).also { shapeCorners[this] = radius to it }
-    }
-
-    private fun Any.folderPath(radius: Float): Path? {
-        folderPaths[this]?.takeIf { it.first == radius }?.let { return it.second }
-        val path = Path()
-        if (!addShapeToPath(path, radius)) return null
-        folderPaths[this] = radius to path
-        return path
-    }
+    private fun Any.folderPath(radius: Float): Path? = FolderShape.path(this, radius)
 
     private fun drawFolderGlass(
         canvas: Canvas,
@@ -751,18 +732,7 @@ class OpacityModifier(context: Context) : ModPack(context) {
         )
     }
 
-    private fun Any.addShapeToPath(path: Path, radius: Float): Boolean {
-        val method = addToPathMethods.getOrPut(javaClass) {
-            javaClass.methods.firstOrNull { method ->
-                val types = method.parameterTypes
-                method.name == "addToPath" && types.size == 4 && types.count { it == Path::class.java } == 1 &&
-                        types.count { it == Float::class.javaPrimitiveType } == 3
-            }
-        } ?: return false
-        val floats = arrayOf(0f, 0f, radius).iterator()
-        val args = method.parameterTypes.map { if (it == Path::class.java) path else floats.next() }
-        return runCatching { method.invoke(this, *args.toTypedArray()) }.isSuccess
-    }
+    private fun Any.addShapeToPath(path: Path, radius: Float): Boolean = FolderShape.addToPath(this, path, radius)
 
     private fun Context.folderBackgroundColor(): Int? {
         val key = System.identityHashCode(resources) * 31 + resources.configuration.hashCode()
@@ -1054,6 +1024,12 @@ class OpacityModifier(context: Context) : ModPack(context) {
 
     companion object {
         private var instance: WeakReference<OpacityModifier>? = null
+
+        private val RECENTS_SCRIM_CALLERS = listOf(
+            "com.android.quickstep.fallback.FallbackRecentsStateController" to "setProperties",
+            "com.android.quickstep.FallbackActivityInterface" to "getOverviewScrimColorForState",
+            "com.android.quickstep.FallbackWindowInterface" to "getOverviewScrimColorForState"
+        )
 
         fun folderFrost(folder: View): FolderFrost? = folder.getExtraFieldSilently(FOLDER_FROST) as? FolderFrost
 

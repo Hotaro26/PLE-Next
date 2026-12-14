@@ -1,6 +1,9 @@
 package com.drdisagree.pixellauncherenhanced.xposed.mods.toolkit
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Canvas
@@ -10,7 +13,10 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.graphics.ColorUtils
+import com.drdisagree.pixellauncherenhanced.xposed.core.ModuleRuntime
+import java.util.concurrent.CopyOnWriteArrayList
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_APP_POPUP
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_COLOR_SCHEME
 import com.drdisagree.pixellauncherenhanced.data.common.Constants.BATTERY_SAVER_CUSTOM_COLOR
@@ -148,6 +154,70 @@ object BatterySaverHelper {
         return if (isNight) DEFAULT_DARK_COLOR else DEFAULT_LIGHT_COLOR
     }
 
+    private var registered = false
+    private var powerSave = false
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    fun register(context: Context, onChange: () -> Unit) {
+        listeners.add(onChange)
+        if (!registered) {
+            registered = true
+            val power = context.getSystemService(PowerManager::class.java)
+            powerSave = power?.isPowerSaveMode == true
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val now = power?.isPowerSaveMode == true
+                    if (now == powerSave) return
+                    powerSave = now
+                    listeners.forEach { it() }
+                }
+            }
+            val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    context.registerReceiver(receiver, filter)
+                }
+                ModuleRuntime.onDispose {
+                    runCatching { context.unregisterReceiver(receiver) }
+                    listeners.clear()
+                    registered = false
+                }
+            }
+        }
+        if (powerSave) onChange()
+    }
+
+    fun plainColor(tint: Int, alphaScale: Float = 1f): Int {
+        val alpha = (PLAIN_ALPHA * alphaScale.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
+        return ColorUtils.setAlphaComponent(tint, alpha)
+    }
+
+    fun plainAlpha(alpha: Int): Int = alpha.coerceIn(0, 255) * PLAIN_ALPHA / 255
+
+    fun drawPlainRect(
+        canvas: Canvas,
+        rect: RectF,
+        cornerRadius: Float,
+        radii: FloatArray?,
+        paint: Paint,
+        path: Path,
+        tint: Int,
+        alphaScale: Float = 1f
+    ) {
+        val color = plainColor(tint, alphaScale)
+        if (Color.alpha(color) == 0) return
+        paint.color = color
+        if (radii != null && radii.size == 8) {
+            path.reset()
+            path.addRoundRect(rect, radii, Path.Direction.CW)
+            canvas.drawPath(path, paint)
+        } else {
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, paint)
+        }
+    }
+
     const val SCHEME_SYSTEM = "system"
     const val SCHEME_DARK = "dark"
     const val SCHEME_LIGHT = "light"
@@ -156,6 +226,7 @@ object BatterySaverHelper {
     const val STYLE_TRANSLUCENT = "translucent"
     const val STYLE_TRANSPARENT = "transparent"
     const val DEFAULT_OPACITY = 75
+    private const val PLAIN_ALPHA = 230
     private const val DEFAULT_DARK_COLOR = 0xFF1C1C1E.toInt()
     private const val DEFAULT_LIGHT_COLOR = 0xFFF5F5F7.toInt()
     private const val DEFAULT_CUSTOM_COLOR = 0xFF1E1E1E.toInt()

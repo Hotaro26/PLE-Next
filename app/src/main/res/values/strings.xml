@@ -862,5 +862,7 @@
     <string name="lockscreen_notif_blur_intensity_title">Notification blur intensity</string>
     <string name="lockscreen_notif_blur_tint_title">Notification frosted tint / dimness</string>
     <string name="lockscreen_notif_glass_tint_title">Notification glass tint / dimness</string>
+    <string name="folder_resize_title">Resizable folders</string>
+    <string name="folder_resize_desc">Long press a folder to resize it</string>
 
 </resources>

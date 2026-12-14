@@ -117,6 +117,7 @@ object WallpaperGlass {
     private val canvasInverse = Matrix()
     private val canvasShaderMatrix = Matrix()
     private val canvasMatrix = Matrix()
+    private val viewMatrix = Matrix()
     private val shaderSource = RectF()
     private val shaderTarget = RectF()
     private var iconLiquidShader: RuntimeShader? = null
@@ -912,36 +913,9 @@ object WallpaperGlass {
         if (!isAvailable()) return null
 
         val screenWidth = host.resources.displayMetrics.widthPixels
-        val screenHeight = host.rootView.height.takeIf { it > 0 } ?: host.resources.displayMetrics.heightPixels
         val radius = max(blurRadius, depthBlur)
         val useLiquid = liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        val homeLayer = homeBitmap?.takeIf { home }
-        val bitmap = homeLayer ?: when {
-            useLiquid && frostedBackdrop > 0f ->
-                frostedBitmap(maxOf(frostedBackdrop, depthBlur, liquidBlur(blurRadius)), screenWidth, screenHeight)
-
-            useLiquid -> clearBitmap(radius, screenWidth)
-            else -> frostedBitmap(max(radius, frostedBackdrop), screenWidth, screenHeight)
-        } ?: return null
-
-        host.getLocationInWindow(location)
-        if (!matrix.invert(canvasInverse)) return null
-
-        shaderSource.set(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
-        if (homeLayer != null) {
-            shaderTarget.set(0f, 0f, homeWidth, homeHeight)
-        } else {
-            wallpaperBounds(bitmap.width, bitmap.height, screenWidth, screenHeight, shaderTarget)
-        }
-        canvasShaderMatrix.setRectToRect(shaderSource, shaderTarget, Matrix.ScaleToFit.FILL)
-        canvasShaderMatrix.postTranslate(-location[0].toFloat(), -location[1].toFloat())
-        val hostScale = host.cumulativeScale()
-        canvasShaderMatrix.postScale(1f / hostScale, 1f / hostScale)
-        canvasShaderMatrix.postConcat(canvasInverse)
-
-        val image = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-            setLocalMatrix(canvasShaderMatrix)
-        }
+        val image = imageShader(host, matrix, blurRadius, useLiquid, home, frostedBackdrop) ?: return null
 
         val paint = if (useLiquid) {
             val shader = iconLiquidShader ?: RuntimeShader(GlassShader.LIQUID).also { iconLiquidShader = it }
@@ -983,6 +957,58 @@ object WallpaperGlass {
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun viewShader(host: View, blurRadius: Float, liquid: Boolean, home: Boolean = false): Shader? {
+        viewMatrix.reset()
+        return imageShader(host, viewMatrix, blurRadius, liquid, home, 0f)
+    }
+
+    fun backdropTint(host: View, dimColor: Int): Int = backdropDim(host, dimColor)
+
+    private fun imageShader(
+        host: View,
+        matrix: Matrix,
+        blurRadius: Float,
+        useLiquid: Boolean,
+        home: Boolean,
+        frostedBackdrop: Float
+    ): BitmapShader? {
+        track(host)
+        checkWallpaper(host.context)
+        ensureDisplay(host)
+        if (!isAvailable()) return null
+
+        val screenWidth = host.resources.displayMetrics.widthPixels
+        val screenHeight = host.rootView.height.takeIf { it > 0 } ?: host.resources.displayMetrics.heightPixels
+        val radius = max(blurRadius, depthBlur)
+        val homeLayer = homeBitmap?.takeIf { home }
+        val bitmap = homeLayer ?: when {
+            useLiquid && frostedBackdrop > 0f ->
+                frostedBitmap(maxOf(frostedBackdrop, depthBlur, liquidBlur(blurRadius)), screenWidth, screenHeight)
+
+            useLiquid -> clearBitmap(radius, screenWidth)
+            else -> frostedBitmap(max(radius, frostedBackdrop), screenWidth, screenHeight)
+        } ?: return null
+
+        host.getLocationInWindow(location)
+        if (!matrix.invert(canvasInverse)) return null
+
+        shaderSource.set(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
+        if (homeLayer != null) {
+            shaderTarget.set(0f, 0f, homeWidth, homeHeight)
+        } else {
+            wallpaperBounds(bitmap.width, bitmap.height, screenWidth, screenHeight, shaderTarget)
+        }
+        canvasShaderMatrix.setRectToRect(shaderSource, shaderTarget, Matrix.ScaleToFit.FILL)
+        canvasShaderMatrix.postTranslate(-location[0].toFloat(), -location[1].toFloat())
+        val hostScale = host.cumulativeScale()
+        canvasShaderMatrix.postScale(1f / hostScale, 1f / hostScale)
+        canvasShaderMatrix.postConcat(canvasInverse)
+
+        return BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(canvasShaderMatrix)
+        }
+    }
+
     private fun disableMask(shader: RuntimeShader) {
         shader.setInputShader("mask", emptyMaskShader)
         shader.setFloatUniform("useMask", 0f)
