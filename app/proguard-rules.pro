@@ -2,6 +2,7 @@
 -dontwarn sun.security.provider.**
 -dontwarn javax.annotation.Nullable
 -dontwarn javax.lang.model.element.Modifier
+-dontwarn android.os.ServiceManager
 
 -keepattributes Exceptions,LineNumberTable,Signature,SourceFile
 
