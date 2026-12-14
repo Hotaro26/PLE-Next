@@ -142,6 +142,7 @@ class BlurPanels(context: Context) : ModPack(context) {
     private val popupFrostPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val popupJoinMaskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val popupJoinArrowPath = Path()
+    private var launcherDragLayer: WeakReference<ViewGroup>? = null
     private var widgetBlurRadius = 0
     private var widgetBlurTint = 0
     private var widgetClearBackground = false
@@ -379,6 +380,9 @@ class BlurPanels(context: Context) : ModPack(context) {
                     post { BlurPanel.refreshAll() }
                     postDelayed({ BlurPanel.refreshAll() }, RESUME_REFRESH_DELAY)
                 }
+                (param.thisObject.callMethodSilently("getDragLayer") as? ViewGroup)?.let {
+                    launcherDragLayer = WeakReference(it)
+                }
                 registerWallpaperColorsListener()
             }
 
@@ -542,7 +546,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                 if (!isOptions && !isAppPopup) return@runAfter
 
                 val container = param.args.getOrNull(0) as? ViewGroup ?: return@runAfter
-                if (isAppPopup) popup.startPopupFrost()
+                popup.startPopupFrost(isOptions)
                 val arrow = popup.getFieldSilently("mArrow") as? View
                 arrow?.installPopupArrowPanel(popup, isOptions)
 
@@ -582,8 +586,8 @@ class BlurPanels(context: Context) : ModPack(context) {
             .suppressError()
             .runBefore { param ->
                 val popup = param.thisObject as? ViewGroup ?: return@runBefore
-                if (optionsPopupClass?.isInstance(popup) == true) return@runBefore
-                if (popupContainerClass?.isInstance(popup) == true) popup.startPopupFrost()
+                val isOptions = optionsPopupClass?.isInstance(popup) == true
+                if (isOptions || popupContainerClass?.isInstance(popup) == true) popup.startPopupFrost(isOptions)
             }
 
         findClass("com.android.launcher3.popup.ArrowPopup", suppressError = true)
@@ -837,7 +841,7 @@ class BlurPanels(context: Context) : ModPack(context) {
             } ?: tint(tintPercent)
 
             val join = updatePopupJoin(popup, topCorner, bottomCorner, radii, tintColor)
-            if (!isOptions && drawPopupFrost(popup, canvas, topCorner, radii, tintColor, alpha, join?.path)) {
+            if (drawPopupFrost(popup, canvas, isOptions, topCorner, radii, tintColor, alpha, join?.path)) {
                 return@BlurPanelDrawable
             }
             if (join != null && drawJoinedPopupGlass(popup, canvas, isOptions, join, join.panelPath, topCorner, tintColor, alpha)) {
@@ -1034,6 +1038,12 @@ class BlurPanels(context: Context) : ModPack(context) {
             true
         }
         compose.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> view.applyComposeGlass(decor, options = true) }
+        compose.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                decor.stopPopupFrost()
+            }
+        })
         compose.applyComposeGlass(decor, options = true)
     }
 
@@ -1057,13 +1067,33 @@ class BlurPanels(context: Context) : ModPack(context) {
         BitmapShader(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
 
-    private fun View.composeAppsShader(popup: View, radius: Float): Shader? {
-        if (popup.getExtraFieldSilently(POPUP_FROST) == null) (popup as? ViewGroup)?.startPopupFrost()
+    private fun findLauncherDragLayer(context: Context): ViewGroup? {
+        launcherDragLayer?.get()?.takeIf { it.isAttachedToWindow }?.let { return it }
+        var activity: Context? = context
+        while (activity is ContextWrapper && activity !is Activity) activity = activity.baseContext
+        return activity.callMethodSilently("getDragLayer") as? ViewGroup
+            ?: (activity as? Activity)?.window?.decorView as? ViewGroup
+    }
+
+    private fun ViewGroup.workspaceBlurTargets(exclude: View): List<View> =
+        (0 until childCount)
+            .mapNotNull { getChildAt(it) }
+            .filter {
+                it !== exclude &&
+                    it.isShown &&
+                    it.alpha > 0f &&
+                    !it.javaClass.name.endsWith(".ScrimView") &&
+                    !it.javaClass.name.contains("ResizeFrame") &&
+                    !it.javaClass.name.contains("DragView")
+            }
+
+    private fun View.composeAppsShader(popup: View, radius: Float, options: Boolean = false): Shader? {
+        if (popup.getExtraFieldSilently(POPUP_FROST) == null) (popup as? ViewGroup)?.startPopupFrost(options)
         val frost = (popup.getExtraFieldSilently(POPUP_FROST) as? PopupFrostTracker)?.frost ?: return null
         val bitmap = frost.blurredSnapshot(radius) ?: return null
-        val layer = popup.parent as? View ?: return null
-        val own = IntArray(2).also { getLocationInWindow(it) }
-        val origin = IntArray(2).also { layer.getLocationInWindow(it) }
+        val layer = (if (options) findLauncherDragLayer(context) else popup.parent as? View) ?: return null
+        val own = IntArray(2).also { getLocationOnScreen(it) }
+        val origin = IntArray(2).also { layer.getLocationOnScreen(it) }
         val scale = frost.snapshotScale
         val matrix = Matrix().apply {
             setScale(1f / scale, 1f / scale)
@@ -1122,7 +1152,7 @@ class BlurPanels(context: Context) : ModPack(context) {
         val join = if (options) null else updatePopupJoin(popup, corner, corner, null, composeTint(popup))
         setExtraField(COMPOSE_ARROW, join?.let { listOf(it.arrowX, it.arrowWidth, it.arrowDown) })
 
-        val apps = if (inDrawer) composeAppsShader(popup, own) else null
+        val apps = composeAppsShader(popup, own, options)
         shader.setInputShader("image", image)
         shader.setInputShader("apps", apps ?: emptyShader)
         shader.setFloatUniform("useApps", if (apps != null) 1f else 0f)
@@ -1194,7 +1224,7 @@ class BlurPanels(context: Context) : ModPack(context) {
                 popupJoinArrowPath.offset(-it.arrowX, -it.arrowY)
                 popupJoinArrowPath
             }
-            if (isOptions || compose != null || !drawPopupFrost(popup, canvas, 0f, null, tintColor, 1f, joinPath)) {
+            if (compose != null || !drawPopupFrost(popup, canvas, isOptions, 0f, null, tintColor, 1f, joinPath)) {
                 val joined = join != null && run {
                     val save = canvas.save()
                     canvas.translate(-join.arrowX, -join.arrowY)
@@ -1218,14 +1248,16 @@ class BlurPanels(context: Context) : ModPack(context) {
     private fun View.drawPopupFrost(
         popup: View,
         canvas: Canvas,
+        isOptions: Boolean,
         corner: Float,
         radii: FloatArray?,
         tintColor: Int,
         alpha: Float,
         joinPath: Path? = null
     ): Boolean {
-        if (batterySaver.enabled && batterySaver.appPopup) return false
-        val frost = popupFrostPart(popup) ?: return false
+        val plain = batterySaver.enabled && (if (isOptions) batterySaver.optionsPopup else batterySaver.appPopup)
+        if (plain) return false
+        val frost = popupFrostPart(popup, isOptions) ?: return false
 
         var dx = 0f
         var dy = 0f
@@ -1265,33 +1297,46 @@ class BlurPanels(context: Context) : ModPack(context) {
         return true
     }
 
-    private fun View.popupFrostPart(popup: View): FolderFrost? {
-        if (!appPopupGlass) return null
+    private fun View.popupFrostPart(popup: View, isOptions: Boolean): FolderFrost? {
+        if (!popupGlass(isOptions)) return null
         val tracker = popup.getExtraFieldSilently(POPUP_FROST) as? PopupFrostTracker ?: return null
         tracker.parts[this]?.let { return it }
         val host = if (parent === popup.parent) this else popup
         return tracker.frost.branch(host)?.also { tracker.parts[this] = it }
     }
 
-    private fun ViewGroup.startPopupFrost() {
-        if (!appPopupGlass || getExtraFieldSilently(POPUP_FROST) != null) return
-        val source = getFieldSilently("originalView") as? View ?: return
-        if (!IconGlass.isDrawerView(source)) return
-        val dragLayer = parent as? ViewGroup ?: return
+    private fun ViewGroup.startPopupFrost(isOptions: Boolean = false) {
+        if (!popupGlass(isOptions) || getExtraFieldSilently(POPUP_FROST) != null) return
+        val plain = batterySaver.enabled && (if (isOptions) batterySaver.optionsPopup else batterySaver.appPopup)
+        if (plain) return
+        val inDrawer = !isOptions &&
+            (getFieldSilently("originalView") as? View)?.let { IconGlass.isDrawerView(it) } == true
+        val dragLayer = (if (inDrawer) parent as? ViewGroup else (parent as? ViewGroup ?: findLauncherDragLayer(context)))
+            ?: return
         if (dragLayer.width <= 0 || dragLayer.height <= 0) return
-        var activity: Context? = context
-        while (activity is ContextWrapper && activity !is Activity) activity = activity.baseContext
-        val apps = activity.getFieldSilently("mAppsView") as? View ?: return
 
-        val own = appPopupBlurRadius.dp(this)
+        val own = (if (isOptions) optionsPopupBlurRadius else appPopupBlurRadius).dp(this)
         val frost = FolderFrost(this)
         frost.maxRadius = own
-        frost.backdropRadius = IconGlass.drawerBlur(this, own)
-        frost.backdropTint = IconGlass.drawerBackdropTint(this) ?: 0
-        frost.liquid = appPopupLiquid
-        frost.style = appPopupStyle
-        frost.home = true
-        frost.start(listOf(apps), dragLayer.width, dragLayer.height)
+        frost.liquid = if (isOptions) optionsPopupLiquid else appPopupLiquid
+        frost.style = if (isOptions) optionsPopupStyle else appPopupStyle
+
+        if (inDrawer) {
+            var activity: Context? = context
+            while (activity is ContextWrapper && activity !is Activity) activity = activity.baseContext
+            val apps = activity.getFieldSilently("mAppsView") as? View ?: return
+            frost.backdropRadius = IconGlass.drawerBlur(this, own)
+            frost.backdropTint = IconGlass.drawerBackdropTint(this) ?: 0
+            frost.home = true
+            frost.start(listOf(apps), dragLayer.width, dragLayer.height, dragLayer)
+        } else {
+            val targets = dragLayer.workspaceBlurTargets(exclude = this)
+            if (targets.isEmpty()) return
+            frost.backdropRadius = null
+            frost.backdropTint = 0
+            frost.home = false
+            frost.start(targets, dragLayer.width, dragLayer.height, dragLayer)
+        }
         val tracker = PopupFrostTracker(this, frost, viewTreeObserver)
         tracker.observer.addOnPreDrawListener(tracker)
         setExtraField(POPUP_FROST, tracker)

@@ -154,6 +154,12 @@ class FolderResize(context: Context) : ModPack(context) {
                 val paint = param.thisObject.getFieldSilently("mPaint") as? Paint ?: return@runBefore
                 val color = param.thisObject.getFieldSilently("mBgColor") as? Int ?: return@runBefore
                 val rect = icon.scaledBackgroundBounds() ?: return@runBefore
+                if (icon is ViewGroup && icon.isMultiSpan()) {
+                    val label = icon.getFieldSilently("mFolderName") as? View
+                    if (label != null && label.visibility != View.GONE && label.top < rect.bottom.toInt()) {
+                        icon.post { if (icon.isMultiSpan()) icon.placeLabel() }
+                    }
+                }
                 val radius = icon.drawnCorner(rect)
                 paint.style = Paint.Style.FILL
                 paint.color = color
@@ -182,7 +188,10 @@ class FolderResize(context: Context) : ModPack(context) {
                 if (!enabled) return@runAfter
                 val icon = param.thisObject as? ViewGroup ?: return@runAfter
                 if (folderIconClass?.isInstance(icon) != true) return@runAfter
-                if (icon.isMultiSpan()) icon.placeLabel()
+                if (icon.isMultiSpan()) {
+                    icon.placeLabel()
+                    icon.post { if (icon.isMultiSpan()) icon.placeLabel() }
+                }
             }
 
         folderIconClass
@@ -1212,6 +1221,7 @@ class FolderResize(context: Context) : ModPack(context) {
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
             )
             label.layout(label.left, top, label.left + label.measuredWidth, top + height)
+            invalidate()
         }
 
         private fun launchPressedItem(view: View): Boolean {
